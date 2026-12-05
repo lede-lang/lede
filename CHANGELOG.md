@@ -1,5 +1,12 @@
 # Changelog
 
+## <small>0.2.15 (2026-12-05)</small>
+
+* build(deps): Bump @anthropic-ai/sdk (#57) ([50b5df3](https://github.com/lede-lang/lede/commit/50b5df3)), closes [#57](https://github.com/lede-lang/lede/issues/57)
+* build(deps-dev): Bump the dev-tooling group with 3 updates (#56) ([58969a1](https://github.com/lede-lang/lede/commit/58969a1)), closes [#56](https://github.com/lede-lang/lede/issues/56)
+* docs(readme): open with the problem Lede solves and six feature lines (#58) ([433066d](https://github.com/lede-lang/lede/commit/433066d)), closes [#58](https://github.com/lede-lang/lede/issues/58)
+* ci(deps): Bump actions/cache from 5.0.5 to 6.1.0 in the actions group (#55) ([13bdd3f](https://github.com/lede-lang/lede/commit/13bdd3f)), closes [#55](https://github.com/lede-lang/lede/issues/55)
+
 ## <small>0.2.14 (2026-11-26)</small>
 
 * test: let a pool stop cleanly after a failure; review fixes ([1756cc9](https://github.com/lede-lang/lede/commit/1756cc9))
