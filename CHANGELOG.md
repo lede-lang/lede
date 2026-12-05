@@ -1,5 +1,9 @@
 # Changelog
 
+## <small>0.2.16 (2026-12-05)</small>
+
+* feat: chart donut, kpi sparklines, the streaming viewer and Artifact publishing (#61) ([d72aad6](https://github.com/lede-lang/lede/commit/d72aad6)), closes [#61](https://github.com/lede-lang/lede/issues/61) [#33](https://github.com/lede-lang/lede/issues/33) [#27](https://github.com/lede-lang/lede/issues/27) [#18](https://github.com/lede-lang/lede/issues/18) [#20](https://github.com/lede-lang/lede/issues/20) [#25](https://github.com/lede-lang/lede/issues/25)
+
 ## <small>0.2.15 (2026-12-05)</small>
 
 * build(deps): Bump @anthropic-ai/sdk (#57) ([50b5df3](https://github.com/lede-lang/lede/commit/50b5df3)), closes [#57](https://github.com/lede-lang/lede/issues/57)
