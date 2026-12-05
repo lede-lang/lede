@@ -1,14 +1,16 @@
 # Lede
 
-Lede (lede-lang) is the line format a model writes when you ask it for a page: a few lines in, one self-contained HTML page out, with no script and no automatic remote fetch. Flags
-opt out: `--shell` adds one fixed script and `--allow-remote` lets remote images load ([every flag that changes this](docs/when-not-to-use.md)).
+Ask a model for a report or a dashboard and it writes thousands of tokens of HTML and CSS that you pay for, wait for and
+cannot easily review, while Markdown is cheap but cannot draw a chart or a diagram. Lede (lede-lang) is the line format the
+model writes instead: a few lines in, one self-contained HTML page out.
 
-A line-oriented document format for AI-written web artifacts. It compiles to a single
-self-contained HTML page with charts, diagrams, light and dark themes and phone layouts, and
-no JavaScript. A page can ask the reader questions (`ask`, `choose`, `confirm`, `export`); building with `--shell` then adds one
-fixed script, pinned by hash in the page's policy, that copies the answers out. Without the flag there is still no script.
-It sits between Markdown, which cannot draw a chart or a diagram, and HTML, which costs a model five to seven times the output
-tokens for the same page.
+- **Five to seven times fewer output tokens** than the same model writing HTML for the same page.
+- **One line per block:** headings, metric tiles, tables, charts, architecture and sequence diagrams, tabs.
+- **One HTML file** with light and dark themes and a phone layout, no JavaScript and no remote fetch.
+- **Readable while it streams:** the page compiles after every line, so a reader sees the first block at once.
+- **Mistakes fail loudly:** `lede check` names the line and column, and `lede check --fix` repairs the common slips.
+- **Pages can ask questions** (`ask`, `choose`, `confirm`, `export`): `--shell` adds one fixed script, pinned by hash in
+  the page's policy, that copies the answers out. Without it there is no script ([every flag that changes this](docs/when-not-to-use.md)).
 
 Site, reference, gallery and a playground that compiles Lede in your browser: [ledelang.dev](https://ledelang.dev/).
 
