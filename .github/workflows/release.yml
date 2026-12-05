@@ -145,6 +145,12 @@ jobs:
               echo "$spec is already on npm; skipped"
               continue
             fi
+            # A package new to npm waits for a maintainer to create it and its trusted publisher: staging it here would
+            # publish a public 0.0.0-stage placeholder. No staged package depends on @lede-lang/stream, so the rest go ahead.
+            if [ -z "$(npm view "${spec%@*}" name 2>/dev/null)" ]; then
+              echo "::warning::${spec%@*} is not on npm yet; not staged until a maintainer creates it"
+              continue
+            fi
             # The ./ matters: npm reads a bare "release/x.tgz" as the GitHub repository release/x.tgz.
             npm stage publish "./release/$(basename "$file")" --access public --provenance
           done < release/packed.tsv
