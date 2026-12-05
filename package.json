@@ -28,9 +28,9 @@
     "@semantic-release/github": "^11.0.6",
     "@types/node": "^22.10.0",
     "conventional-changelog-conventionalcommits": "^9.3.1",
-    "oxfmt": "^0.79.0",
-    "oxlint": "^1.94.0",
-    "oxlint-tsgolint": "^7.0.2007",
+    "oxfmt": "^0.80.0",
+    "oxlint": "^1.95.0",
+    "oxlint-tsgolint": "^7.0.2008",
     "semantic-release": "^25.0.9",
     "semantic-release-unsquash": "^0.4.0",
     "typescript": "^5.9.3"
