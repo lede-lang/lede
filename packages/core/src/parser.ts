@@ -141,7 +141,9 @@ export const NOTE_KINDS: ReadonlyMap<string, 'good' | 'info'> = new Map([
 ]);
 /** A kind word, a colon, and the text that follows it. */
 const NOTE_KIND_RE = new RegExp(`^(${[...NOTE_KINDS.keys()].join('|')}):\\s*(\\S.*)$`, 'i');
-const CHART_KINDS: ChartKind[] = ['line', 'area', 'bar', 'hbar', 'range'];
+/** A donut draws this many named slices; the rows after them fold into one `Other` (D89). */
+export const DONUT_SLICES = 8;
+const CHART_KINDS: ChartKind[] = ['line', 'area', 'bar', 'hbar', 'range', 'donut'];
 /**
  * A keyword, or `html` (a line starting `html:` is a raw block): no decision or diagram may take it as a name. `decision` is not one:
  * it is a keyword line only in its declaration shape, and `diagram decision` was a valid page before decisions existed.
@@ -1881,6 +1883,10 @@ export class LedeParser {
       this.rangeChart(d, optStr, col);
       return;
     }
+    if (kind === 'donut') {
+      this.donutChart(d, optStr, col);
+      return;
+    }
     const o = parseOpts(optStr, ['stack', 'labels'], ['x', 'y', 'focus']);
     this.strayOptions('chart', o, [...o.words, ...o.quoted], col);
     const xRaw = o.kv.x ?? d.columns[0];
@@ -2018,6 +2024,103 @@ export class LedeParser {
       if (!out.includes(v)) out.push(v);
     }
     return out;
+  }
+
+  /**
+   * `chart donut DATA [x=col] [y=col] [title=] [unit=] [focus="x value"] [labels]` (D89): one slice per row of one numeric column, in
+   * row order. The first eight rows are slices and the rest fold into one `Other` (W `chart-donut` `{kind: 'folded', folded}`); a
+   * negative or non-numeric value is E `chart-donut` `{kind: 'value', row, column, value}` and the chart is not made, since a share of
+   * a whole has no such value. An empty cell is no slice. The options that mean nothing on a ring are W `chart-option`, as `mark=` is on hbar.
+   */
+  private donutChart(d: DataSet, optStr: string, col: number): void {
+    const L = this.lineNo;
+    const o = parseOpts(optStr, ['stack', 'labels'], ['x', 'y', 'focus']);
+    this.strayOptions('chart', o, [...o.words, ...o.quoted], col);
+    const refused = [
+      ...(o.flags.includes('stack') ? ['stack'] : []),
+      ...['mark', 'target', 'min', 'max', 'hatch', 'labels'].filter((k) => o.kv[k] !== undefined).map((k) => `${k}=`),
+    ];
+    for (const k of refused) {
+      const hint = k === 'labels=' ? '; write the bare word labels to print shares' : '';
+      this.diag('warning', 'chart-option', `${k} is not used on a donut; ignored${hint}`, L, col);
+    }
+    const xRaw = o.kv.x ?? d.columns[0];
+    if (!this.requireCol(d, xRaw, col)) return;
+    const x = findCol(d, xRaw)!;
+    let y: string;
+    const named = (o.kv.y ?? '')
+      .split(',')
+      .map((v) => v.trim())
+      .filter(Boolean);
+    if (named.length > 0) {
+      if (!named.every((c) => this.requireCol(d, c, col))) return;
+      y = findCol(d, named[0])!;
+      if (named.length > 1)
+        this.diag(
+          'warning',
+          'chart-option',
+          `a donut draws one column; y=${named.join(',')} is read as y=${y} and the rest are left out`,
+          L,
+          col,
+        );
+    } else {
+      const first = d.columns.find((c) => c !== x && d.rows.some((r) => num(r[d.columns.indexOf(c)]) !== null));
+      if (first === undefined) {
+        this.diag('error', 'chart-no-series', `${d.name} has no numeric column besides ${x}; set y=`, L, col);
+        return;
+      }
+      y = first;
+    }
+    const yi = d.columns.indexOf(y);
+    let slices = 0;
+    for (const [i, r] of d.rows.entries()) {
+      const cell = (r[yi] ?? '').trim();
+      if (cell === '') continue;
+      const v = num(cell);
+      if (v === null || v < 0) {
+        this.diag(
+          'error',
+          'chart-donut',
+          `${d.name}.${y} has ${v === null ? 'a value that is not a number' : 'a negative value'} on row ${i + 1} (${cell}); a donut shows parts of a whole, so every value must be a number from 0 up`,
+          L,
+          col,
+          { kind: 'value', row: i + 1, column: y, value: cell },
+        );
+        return;
+      }
+      slices++;
+    }
+    if (slices > DONUT_SLICES) {
+      const folded = slices - DONUT_SLICES;
+      this.diag(
+        'warning',
+        'chart-donut',
+        `a donut draws ${DONUT_SLICES} slices; the last ${folded} row${folded === 1 ? '' : 's'} of ${d.name} are folded into one Other slice`,
+        L,
+        col,
+        { kind: 'folded', folded },
+      );
+    }
+    const focus = o.kv.focus ?? null;
+    const at = focus === null ? -1 : d.rows.findIndex((r) => r[d.columns.indexOf(x)] === focus);
+    if (focus !== null && at < 0) this.diag('warning', 'chart-option', `focus=${focus} is not a value of ${x}`, L, col);
+    else if (at >= DONUT_SLICES) this.diag('warning', 'chart-option', `focus=${focus} is folded into Other, so nothing is focused`, L, col);
+    this.emit({
+      type: 'chart',
+      kind: 'donut',
+      data: d.name,
+      x,
+      y: [y],
+      title: o.kv.title ?? null,
+      stack: false,
+      labels: o.flags.includes('labels'),
+      unit: o.kv.unit ?? null,
+      min: null,
+      max: null,
+      focus,
+      target: null,
+      line: L,
+    });
   }
 
   /**
@@ -2320,14 +2423,20 @@ export class LedeParser {
       this.diag('error', 'kpi-syntax', 'kpi needs `kpi Label | value | delta` (start the line with \\ if it is prose)', L, col);
       return;
     }
-    // v0.4: a field exactly `bar` after the value asks for a progress bar; it is not a tone or a note.
+    // v0.4: a field exactly `bar` after the value asks for a progress bar; it is not a tone or a note. D89: a field `spark=DATA.col`
+    // after the value asks for a sparkline; it is neither either, and does not count among the four.
     let bar = false;
+    const sparks: string[] = [];
     const parts = rest
       .split('|')
       .map((p) => p.trim())
       .filter((p, i) => {
         if (i >= 2 && p === 'bar') {
           bar = true;
+          return false;
+        }
+        if (i >= 2 && p.startsWith('spark=')) {
+          sparks.push(p.slice('spark='.length).trim());
           return false;
         }
         return true;
@@ -2371,13 +2480,42 @@ export class LedeParser {
         bar = false;
       }
     }
+    // The first spark= is the tile's; another is told it was not drawn.
+    const spark = sparks.length > 0 ? this.sparkField(sparks[0], col) : undefined;
+    for (const extraSpark of sparks.slice(1))
+      this.diag('warning', 'kpi-spark', `a tile has one sparkline; spark=${extraSpark} is not drawn`, L, col, {
+        data: '',
+        column: extraSpark,
+      });
     if (this.acc?.kind !== 'kpis') {
       this.flush();
       this.acc = { kind: 'kpis', items: [], line: L };
     }
     const k: Kpi = { label, value: ref ? '' : value, delta, tone, note: tone ? '' : extra, ref };
     if (bar) k.bar = true;
+    if (spark) k.spark = spark;
     this.acc.items.push(k);
+  }
+
+  /**
+   * The `DATA.col` of a `spark=` field, checked against the rows so far as `bar` is: the data is declared above, the column is
+   * there and holds two numbers at least. Anything else is W `kpi-spark` `{data, column}` and no sparkline (null).
+   */
+  private sparkField(raw: string, col: number): Kpi['spark'] | undefined {
+    const warn = (data: string, column: string, why: string): undefined => {
+      this.diag('warning', 'kpi-spark', `spark=${raw}: ${why}; the tile is drawn without it`, this.lineNo, col, { data, column });
+      return undefined;
+    };
+    const m = /^([A-Za-z_][\w-]*)\.(.+)$/.exec(raw);
+    if (!m) return warn('', raw, 'write spark=DATA.column, the data and the column that holds the numbers');
+    const d = dataSet(this.doc, m[1]);
+    if (!d) return warn(m[1], m[2], `no data named ${m[1]} is declared above this line`);
+    const column = findCol(d, m[2]);
+    if (column === null) return warn(m[1], m[2], `${d.name} has no column ${m[2]} (columns: ${d.columns.join(', ')})`);
+    const ci = d.columns.indexOf(column);
+    const points = d.rows.filter((r) => num(r[ci]) !== null).length;
+    if (points < 2) return warn(m[1], m[2], `${d.name}.${column} has ${points === 0 ? 'no numbers' : 'one number'}, and a line needs two`);
+    return { data: d.name, column };
   }
 
   /** `step Title | deadline | note` (v0.4). Consecutive step lines form one steps block. */
@@ -3196,6 +3334,8 @@ export function resolve(doc: LedeDocument): void {
       for (const k of b.items) {
         const lost = resolveKpi(doc, k);
         if (lost) redefined(lost.d, [lost.column]);
+        const sd = k.spark && dataSet(doc, k.spark.data);
+        if (k.spark && sd && !sd.columns.includes(k.spark.column)) redefined(sd, [k.spark.column]);
       }
     }
     if (b.type === 'chart' || b.type === 'table') {

@@ -24,6 +24,7 @@ const GROUPS: Record<string, string> = {
   'spike-a': 'Chart markers',
   'spike-b': 'Flow and sequence diagrams',
   'spike-c': 'Page types',
+  shell: 'Pages the reader changes',
   tabs: 'Tabs',
   v04: 'Cards, ranges and annotations',
 };

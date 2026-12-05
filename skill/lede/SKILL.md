@@ -1,6 +1,6 @@
 ---
 name: lede
-description: Write a styled, phone-ready, safe web page as a `.lede` file instead of HTML, then compile it to one self-contained zero-JavaScript HTML file. Use when asked for a report, status page, comparison, runbook, architecture or decision page, or any shareable page where layout, dark mode and phone fit should be handled for you. Cuts output tokens 5-7x against hand-written HTML. Not for apps, interactive widgets or pages that need script.
+description: Write a styled, phone-ready, safe web page as a `.lede` file instead of HTML, then compile it to one self-contained zero-JavaScript HTML file. Use when asked for a report, status page, comparison, runbook, architecture or decision page, an explainer, or any shareable page or Claude Artifact where layout, dark mode and phone fit should be handled for you. Cuts output tokens 5-7x against hand-written HTML. Not for apps, games or pages that need script or live data.
 ---
 
 # Lede
@@ -154,5 +154,23 @@ Read a file below before using what it teaches; the reference above does not cov
 | `reference/pages.md` | a recommendation or tip callout, rows whose cells hold commas, a decision with owners, numbered code lines | not counted |
 | `reference/diagrams.md` | allowed and denied paths shown in colour | not counted |
 | `reference/tabs.md` | sections written or reviewed separately, several files combined into one page with tabs | not counted |
+| `reference/shell.md` | a page the reader will decide, approve, triage, rank, tune, edit or fill in and send back | not counted |
+| `reference/charts.md` | parts of a whole as a ring, or a small line of past values beside a big number | not counted |
 
 For jobs Lede does not suit (brand-exact design, apps, fixed-structure reports, content for GitHub previews) and what the page policy does not block, see https://github.com/lede-lang/lede/blob/main/docs/when-not-to-use.md.
+
+## Publishing as a Claude Artifact
+
+When the page will be published with the Artifact tool, write it in Lede too. Run `lede check page.lede --artifact`, fix
+every diagnostic, then build with `lede build page.lede -o page.html --artifact` and publish `page.html` as the artifact file.
+Write one sentence as `@description` in the page and pass the same sentence as the tool's `description` parameter (the
+artifact build does not write it). Keep `@title` to two to four words; a longer phrase goes in `@subtitle` or the first
+heading. Images must be `data:` URIs or uploaded assets; `check --artifact` warns about a relative path, which the host
+cannot serve. A page that needs the tool's runtime (a shared database, asking Claude, saved state) still needs script: write
+that one as HTML.
+
+## Pages the reader changes
+
+When the reader will decide, approve, triage, rank, tune, edit or fill in something and send it back, read `reference/shell.md`
+first, then build with `lede build page.lede --shell -o page.html` (add `--artifact` for an Artifact). Pass `--shell` for no other
+page, and never by default.

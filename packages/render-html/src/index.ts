@@ -44,7 +44,7 @@ import {
   type ThemeTokens,
 } from '@lede-lang/core';
 import sanitizeHtml from 'sanitize-html';
-import { renderChart } from './chart.ts';
+import { renderChart, sparkSvg } from './chart.ts';
 import { renderFlow } from './diagram.ts';
 import { renderSequence } from './sequence.ts';
 import { decisionHtml } from './decision.ts';
@@ -104,7 +104,7 @@ export async function render(doc: LedeDocument, opts: RenderOptions = {}): Promi
   if (opts.shell && opts.unsafeHtml)
     throw new Error('shell cannot be combined with unsafeHtml: raw html could plant its own controls and data block');
   if (opts.parts) return renderTabs(doc, opts.parts, opts);
-  const { fields, exports, presets, decisions, code } = pageParts(doc.blocks);
+  const { fields, exports, presets, decisions, code, shapes } = pageParts(doc.blocks);
   const shell = !!opts.shell && !opts.fragment && fields.length > 0 && exports.length > 0;
   const ctx = new Ctx(doc, { ...opts, shell }, fields);
   const mh = masthead(doc, ctx);
@@ -118,6 +118,7 @@ export async function render(doc: LedeDocument, opts: RenderOptions = {}): Promi
     dash: layout === 'dashboard',
     decisions,
     code,
+    shapes,
     theme: opts.theme,
   })}</style>`;
   const scripts = shell ? `${shellScripts(ctx.page, fields, exports, presets)}\n` : '';
@@ -200,6 +201,8 @@ export interface StyleFeatures {
   decisions?: boolean;
   /** It holds a code fence that is highlighted or numbered (spec §4.9), which adds the syntax colours and the code rules. */
   code?: boolean;
+  /** It holds a `chart donut` or a kpi with a `spark=` field (D89), which add their rules. */
+  shapes?: boolean;
   /** An operator's brand theme (`RenderOptions.theme`): it replaces the page's `@accent`. */
   theme?: ThemeTokens | undefined;
 }
@@ -207,8 +210,9 @@ export interface StyleFeatures {
 /** The page stylesheet for a document's meta and what the page draws. */
 export const styleOf = (
   meta: Record<string, string>,
-  { controls = false, editors = false, dash = false, decisions = false, code = false, theme }: StyleFeatures = {},
-): string => css({ ...(theme ? { tokens: theme } : { accent: meta.accent }), theme: meta.theme, dash, controls, editors, decisions, code });
+  { controls = false, editors = false, dash = false, decisions = false, code = false, shapes = false, theme }: StyleFeatures = {},
+): string =>
+  css({ ...(theme ? { tokens: theme } : { accent: meta.accent }), theme: meta.theme, dash, controls, editors, decisions, code, shapes });
 
 /** A code block the renderer adds markup to: its language is highlighted, or its lines are numbered. Any other is drawn as plain text. */
 const marksCode = (b: CodeBlock): boolean => b.lines === true || highlights(b.lang);
@@ -229,8 +233,8 @@ function codeBlockHtml(b: CodeBlock): string {
 
 /**
  * The question fields, `preset` and `export` blocks among `blocks` and the blocks they hold, in source order (as `fieldsOf`,
- * `presetsOf` and `exportsOf` list them), and whether a decision or a highlighted or numbered code fence is among them: everything
- * that adds rules or a script, in one walk.
+ * `presetsOf` and `exportsOf` list them), and whether a decision, a highlighted or numbered code fence, a donut or a kpi with a sparkline
+ * is among them: everything that adds rules or a script, in one walk.
  */
 export function pageParts(blocks: readonly Block[]): {
   fields: QuestionBlock[];
@@ -238,20 +242,24 @@ export function pageParts(blocks: readonly Block[]): {
   exports: ExportBlock[];
   decisions: boolean;
   code: boolean;
+  shapes: boolean;
 } {
   const fields: QuestionBlock[] = [];
   const presets: PresetBlock[] = [];
   const exports: ExportBlock[] = [];
   let decisions = false;
   let code = false;
+  let shapes = false;
   walkBlocks(blocks, (b) => {
     if (Object.hasOwn(FIELD_KINDS, b.type)) fields.push(b as QuestionBlock);
     else if (b.type === 'preset') presets.push(b);
     else if (b.type === 'export') exports.push(b);
     else if (b.type === 'decision') decisions = true;
     else if (b.type === 'code') code ||= marksCode(b);
+    else if (b.type === 'chart') shapes ||= b.kind === 'donut';
+    else if (b.type === 'kpis') shapes ||= b.items.some((k) => k.spark !== undefined);
   });
-  return { fields, presets, exports, decisions, code };
+  return { fields, presets, exports, decisions, code, shapes };
 }
 
 /** The class each layout adds to `<main>`. */
@@ -914,7 +922,7 @@ export class Ctx {
       case 'export':
         return exportHtml(b, serializeExport(b.format, this.page, this.fields, this.written), !!this.opts.shell);
       case 'kpis':
-        return kpis(b, wide, top, this.status);
+        return kpis(b, wide, top, this.status, this.doc);
       case 'image': {
         // Judged as the browser reads the URL, so `/\host` and a leading control character count as remote.
         const kind = imageSrcKind(b.src);
@@ -1204,7 +1212,7 @@ function verdictGroups(b: ListBlock): string {
 // A change that starts with a sign or a number is a delta; anything else is a short note.
 const DELTA = /^[+\-−±▲▼↑↓]?\s*[$€£¥]?\d/;
 
-function kpis(b: KpiBlock, wide: string, top: boolean, st: Status): string {
+function kpis(b: KpiBlock, wide: string, top: boolean, st: Status, doc: LedeDocument): string {
   const hero = top && b.items.length === 1;
   const cells = b.items.map((k) => {
     const dir = /^[+▲↑]/.test(k.delta) ? 'up' : /^[-−▼↓]/.test(k.delta) ? 'down' : '';
@@ -1231,7 +1239,10 @@ function kpis(b: KpiBlock, wide: string, top: boolean, st: Status): string {
     const long = /[A-Za-z]{4,}/.test(value) && n > 8 ? ' long' : '';
     // A hero value that is a phrase between two numbers (`482 of 483`) reads as a phrase, not one figure: a smaller cap than a lone number's (D86).
     const words = hero && !long && n > 5 && /\d\s+[A-Za-z]+\s+\d/.test(plain(value)) ? ' words' : '';
-    return `<div class="kpi${hero ? ' hero' : ''}"><span class="kl">${inline(k.label)}</span><span class="kv${long}${words}${vt}"${n > 5 ? ` style="--kvn:${n}"` : ''}>${inline(value)}</span>${k.bar ? kbar(k.value, k.tone) : ''}${delta}${notes.map((note) => `<span class="kn">${note}</span>`).join('')}</div>`;
+    // D89: a sparkline sits after the value on its line, so the value is sized to the room that is left: its box always carries the length.
+    const spark = k.spark ? sparkSvg(dataSet(doc, k.spark.data), k.spark.column) : '';
+    const kv = `<span class="kv${long}${words}${vt}"${n > 5 && !spark ? ` style="--kvn:${n}"` : ''}>${inline(value)}</span>`;
+    return `<div class="kpi${hero ? ' hero' : ''}"><span class="kl">${inline(k.label)}</span>${spark ? `<span class="kr"><span class="kvw" style="--kvn:${n}">${kv}</span>${spark}</span>` : kv}${k.bar ? kbar(k.value, k.tone) : ''}${delta}${notes.map((note) => `<span class="kn">${note}</span>`).join('')}</div>`;
   });
   return `<div class="kpis${hero ? ' solo' : ''}${wide}">${cells.join('')}</div>`;
 }

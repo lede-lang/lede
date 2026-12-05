@@ -20,7 +20,7 @@ export interface DataSet {
   line: number;
 }
 
-export type ChartKind = 'line' | 'area' | 'bar' | 'hbar' | 'range';
+export type ChartKind = 'line' | 'area' | 'bar' | 'hbar' | 'range' | 'donut';
 
 export interface HeadingBlock {
   type: 'heading';
@@ -144,6 +144,8 @@ export interface Kpi {
   note: string;
   ref: string | null;
   /** v0.4: a field exactly `bar` draws a progress bar. Omitted when unused. */ bar?: boolean;
+  /** D89: `spark=DATA.col` draws a sparkline of that column after the value. `column` is the declared spelling. Omitted when unused or refused. */
+  spark?: { data: string; column: string };
 }
 export interface KpiBlock {
   type: 'kpis';

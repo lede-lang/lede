@@ -1,0 +1,20 @@
+[
+  {
+    "severity": "error",
+    "code": "chart-donut",
+    "line": 2,
+    "col": 7
+  },
+  {
+    "severity": "error",
+    "code": "chart-donut",
+    "line": 4,
+    "col": 7
+  },
+  {
+    "severity": "error",
+    "code": "chart-no-series",
+    "line": 8,
+    "col": 7
+  }
+]

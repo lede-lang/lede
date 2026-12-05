@@ -63,7 +63,8 @@ the tail with the text so far. An `export` lists every field of the page, so it 
 or the title arrives after it. The `shell` option has no effect on this form.
 `end()` compares the page with the whole-page render and corrects what differs (`settle: false` reports without correcting,
 which is how the tests measure the incremental path itself). Pages built by `compile` and `render` stay script-free; this
-form only produces HTML for a host that applies it.
+form only produces HTML for a host that applies it. [`@lede-lang/stream`](https://www.npmjs.com/package/@lede-lang/stream)
+is that host for a browser: a viewer that applies the operations to a sandboxed frame.
 
 - Site, reference and playground: https://ledelang.dev
 - Source, specification and issues: https://github.com/lede-lang/lede

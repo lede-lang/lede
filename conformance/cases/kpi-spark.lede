@@ -1,0 +1,6 @@
+data lat = day,p99,errors; Mon,140,3; Tue,152,2; Wed,149,4; Thu,171,1; Fri,180,2
+kpi Latency | =lat.p99 | | | spark=lat.p99
+kpi Errors | 2 | -1 | good | spark=lat.errors
+kpi Done | 58% | +3 | bar | spark=lat.p99
+kpi Nothing | 1 | | | spark=nope.x
+kpi Day | Fri | | | spark=lat.day

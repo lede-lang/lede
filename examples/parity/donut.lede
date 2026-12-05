@@ -1,0 +1,13 @@
+@title Donut and sparkline
+# Donut and sparkline
+
+data cost = service,usd; Compute,4200; Storage,1800; Network,900; Tools,600
+data p99 = week,ms; W1,140; W2,152; W3,149; W4,171; W5,180
+data errors = week,count; W1,3; W2,2; W3,4; W4,1; W5,2
+
+kpi p99 latency | =p99.ms | | good | spark=p99.ms
+kpi Errors | =errors.count | | | spark=errors.count
+kpi Done | 58% | +3 | bar
+
+chart donut cost title="Spend by service" unit=$ labels
+chart donut cost focus=Compute title="Compute highlighted" unit=$

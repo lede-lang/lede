@@ -488,6 +488,19 @@
   {
    "name": "meta facts",
    "lede": "@status {T}=good, Mk82=info\n@meta Mk82 {T} | Mk83 {T}\n@meta Status | {T}\n@meta Stage | Mk82\n@meta {T} | Mk84"
+  },
+  {
+   "name": "chart donut title, unit, categories and shares",
+   "lede": "data dn = x,{C}; Mk127,60; {C},30; z,10\nchart donut dn title=\"Mk128 {Q}\" unit=\"{Q}\" labels"
+  },
+  {
+   "name": "chart donut folded rows and a focus",
+   "lede": "data dn2 = x,v; a,9; b,8; c,7; d,6; e,5; f,4; g,3; h,2; Mk129,1; {C},1\nchart donut dn2 title=\"Mk130\" focus=\"a\" labels"
+  },
+  {
+   "name": "kpi spark, a column named by the payload",
+   "skip": "\\||\\s$",
+   "lede": "data sp = d,\"Mk131 {Q}\"; a,1; b,3; c,2\nkpi Mk132 | 5 | +1 | good | spark=sp.Mk131 {T}"
   }
  ],
  "cases": [
@@ -2815,6 +2828,75 @@
    ],
    "hasNot": [
     "<b>x</b>"
+   ]
+  },
+  {
+   "id": "donut-01",
+   "src": "data d = x,v; a,60; \"<img src=x onerror=alert(1)>\",40\nchart donut d title=\"</title><script>alert(1)</script>\" unit=\"</tspan><script>alert(1)</script>\" labels",
+   "hasNot": [
+    "<script",
+    "<img"
+   ]
+  },
+  {
+   "id": "donut-02",
+   "src": "data d = x,v; a,1; \"b\"\" onmouseover=\"\"alert(1)\",2\nchart donut d focus=\"b\"\" onmouseover=\"\"alert(1)\" labels",
+   "hasNot": [
+    "\" onmouseover=\""
+   ]
+  },
+  {
+   "id": "donut-03",
+   "src": "data d = x,v; a,1; b,2\nchart donut d stack mark=\"a <script>\" target=\"1 <svg onload=alert(1)>\" min=0 max=9 hatch=\"<script>\"",
+   "warnings": [
+    "chart-option"
+   ],
+   "hasNot": [
+    "<script",
+    "<svg onload"
+   ]
+  },
+  {
+   "id": "donut-04",
+   "src": "data d = x,v; a,9; b,8; c,7; d,6; e,5; f,4; g,3; h,2; \"</text><script>alert(1)</script>\",1; \"<svg onload=alert(1)>\",1\nchart donut d title=\"]]><script>alert(1)</script>\"",
+   "warnings": [
+    "chart-donut"
+   ],
+   "hasNot": [
+    "<script",
+    "<svg onload"
+   ]
+  },
+  {
+   "id": "donut-05",
+   "src": "data d = x,v; a,5; \"<script>alert(1)</script>\",-1\nchart donut d title=\"<script>alert(1)</script>\"",
+   "errors": [
+    "chart-donut"
+   ],
+   "hasNot": [
+    "<script"
+   ]
+  },
+  {
+   "id": "spark-01",
+   "src": "data s = x,\"</title><script>alert(1)</script>\"; a,1; b,3; c,2\nkpi A | 5 | +1 | good | spark=s.</title><script>alert(1)</script>\nkpi B | 6 | | | spark=s.x",
+   "warnings": [
+    "kpi-spark"
+   ],
+   "hasNot": [
+    "<script"
+   ]
+  },
+  {
+   "id": "spark-02",
+   "src": "data s = x,v; a,1; b,3\nkpi A | 5 | | | spark=<img src=x onerror=alert(1)>.v\nkpi B | 6 | | | spark=s.<svg onload=alert(1)>\nkpi C | 7 | | | spark=nope.\"><script>alert(1)</script>",
+   "warnings": [
+    "kpi-spark"
+   ],
+   "hasNot": [
+    "<script",
+    "<img src=x",
+    "<svg onload"
    ]
   }
  ]

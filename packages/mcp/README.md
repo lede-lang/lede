@@ -67,7 +67,7 @@ None of these can be changed by a tool input; the input schemas have no such fie
 
 ## Before publishing
 
-The package is private (`"private": true`); the owner publishes it. It builds like the other three (`pnpm build` writes `dist/`,
+The package is private (`"private": true`); the owner publishes it. It builds like the published packages (`pnpm build` writes `dist/`,
 and `publishConfig` points the packed package at it), and it imports the CLI's confinement as `@lede-lang/cli/confine`. What is
 left:
 

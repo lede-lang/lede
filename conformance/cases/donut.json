@@ -1,0 +1,228 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "type": "data",
+      "name": "cost",
+      "line": 1
+    },
+    {
+      "type": "chart",
+      "kind": "donut",
+      "data": "cost",
+      "x": "service",
+      "y": [
+        "usd"
+      ],
+      "title": "Spend by service",
+      "stack": false,
+      "labels": true,
+      "unit": "$",
+      "min": null,
+      "max": null,
+      "focus": null,
+      "target": null,
+      "line": 2
+    },
+    {
+      "type": "data",
+      "name": "many",
+      "line": 3
+    },
+    {
+      "type": "chart",
+      "kind": "donut",
+      "data": "many",
+      "x": "item",
+      "y": [
+        "n"
+      ],
+      "title": null,
+      "stack": false,
+      "labels": false,
+      "unit": null,
+      "min": null,
+      "max": null,
+      "focus": "a",
+      "target": null,
+      "line": 4
+    },
+    {
+      "type": "data",
+      "name": "two",
+      "line": 5
+    },
+    {
+      "type": "chart",
+      "kind": "donut",
+      "data": "two",
+      "x": "k",
+      "y": [
+        "b"
+      ],
+      "title": null,
+      "stack": false,
+      "labels": false,
+      "unit": null,
+      "min": null,
+      "max": null,
+      "focus": null,
+      "target": null,
+      "line": 6
+    }
+  ],
+  "data": {
+    "cost": {
+      "name": "cost",
+      "columns": [
+        "service",
+        "usd"
+      ],
+      "rows": [
+        [
+          "Compute",
+          "4200"
+        ],
+        [
+          "Storage",
+          "1800"
+        ],
+        [
+          "Network",
+          "900"
+        ],
+        [
+          "Tools",
+          "600"
+        ]
+      ],
+      "line": 1
+    },
+    "many": {
+      "name": "many",
+      "columns": [
+        "item",
+        "n"
+      ],
+      "rows": [
+        [
+          "a",
+          "9"
+        ],
+        [
+          "b",
+          "8"
+        ],
+        [
+          "c",
+          "7"
+        ],
+        [
+          "d",
+          "6"
+        ],
+        [
+          "e",
+          "5"
+        ],
+        [
+          "f",
+          "4"
+        ],
+        [
+          "g",
+          "3"
+        ],
+        [
+          "h",
+          "2"
+        ],
+        [
+          "i",
+          "1"
+        ],
+        [
+          "j",
+          "1"
+        ]
+      ],
+      "line": 3
+    },
+    "two": {
+      "name": "two",
+      "columns": [
+        "k",
+        "a",
+        "b"
+      ],
+      "rows": [
+        [
+          "x",
+          "1",
+          "2"
+        ],
+        [
+          "y",
+          "3",
+          "4"
+        ]
+      ],
+      "line": 5
+    }
+  },
+  "diagnostics": [
+    {
+      "severity": "warning",
+      "code": "chart-donut",
+      "message": "a donut draws 8 slices; the last 2 rows of many are folded into one Other slice",
+      "line": 4,
+      "col": 7,
+      "detail": {
+        "kind": "folded",
+        "folded": 2
+      }
+    },
+    {
+      "severity": "warning",
+      "code": "chart-option",
+      "message": "stack is not used on a donut; ignored",
+      "line": 6,
+      "col": 7
+    },
+    {
+      "severity": "warning",
+      "code": "chart-option",
+      "message": "mark= is not used on a donut; ignored",
+      "line": 6,
+      "col": 7
+    },
+    {
+      "severity": "warning",
+      "code": "chart-option",
+      "message": "target= is not used on a donut; ignored",
+      "line": 6,
+      "col": 7
+    },
+    {
+      "severity": "warning",
+      "code": "chart-option",
+      "message": "min= is not used on a donut; ignored",
+      "line": 6,
+      "col": 7
+    },
+    {
+      "severity": "warning",
+      "code": "chart-option",
+      "message": "max= is not used on a donut; ignored",
+      "line": 6,
+      "col": 7
+    },
+    {
+      "severity": "warning",
+      "code": "chart-option",
+      "message": "hatch= is not used on a donut; ignored",
+      "line": 6,
+      "col": 7
+    }
+  ]
+}

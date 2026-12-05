@@ -8,7 +8,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { KEYWORDS, META_KEYS, parse } from '@lede-lang/core';
-import { teachesOf } from '../../../bench/src/check-probe.ts';
+import { teachesOf, usedWords } from '../../../bench/src/check-probe.ts';
 import { type BudgetEntry, parseBudgets, referenceFiles, sha256Hex, WRITER_MODELS } from '../../../bench/src/count-text.ts';
 
 const ROOT = new URL('../../../', import.meta.url).pathname;
@@ -322,6 +322,53 @@ test('no trigger phrase holds a word from the fixed list or one of the nine keyw
   const table = referenceTable(read(SKILL));
   if (table === null) return t.skip('SKILL.md has no "## Reference files" section yet');
   for (const row of table.rows) assert.deepEqual(forbiddenIn(row[1] ?? ''), [], row[0]);
+});
+
+// ------------------------------------------------------------------------------ the Artifact and shell sections of SKILL.md
+
+/** The text of one `## ` section of SKILL.md, from the line after its heading to the next heading, or null when there is none. */
+function sectionOf(skill: string, heading: string): string | null {
+  const lines = skill.split('\n');
+  const at = lines.findIndex((l) => l.trimEnd() === `## ${heading}`);
+  if (at < 0) return null;
+  const end = lines.findIndex((l, i) => i > at && l.startsWith('## '));
+  return lines.slice(at + 1, end < 0 ? undefined : end).join('\n');
+}
+
+test('the description names Claude Artifacts and excludes only what needs script', () => {
+  const description = /^description: (.+)$/m.exec(read(SKILL))?.[1] ?? '';
+  assert.match(description, /shareable page or Claude Artifact/);
+  assert.match(description, /Not for apps, games or pages that need script or live data\.$/);
+});
+
+test('the Artifact section and Pages the reader changes name real flags; the second loads shell.md and never defaults to --shell', () => {
+  const skill = read(SKILL);
+  const artifact = sectionOf(skill, 'Publishing as a Claude Artifact') ?? assert.fail('no "## Publishing as a Claude Artifact" section');
+  const reader = sectionOf(skill, 'Pages the reader changes') ?? assert.fail('no "## Pages the reader changes" section');
+  for (const flag of `${artifact}\n${reader}`.match(/--[a-z][a-z-]*/g) ?? [])
+    assert.ok(helpFlags().has(flag), `${flag} is not a flag in \`lede --help\``);
+  assert.match(artifact, /build with `lede build page\.lede -o page\.html --artifact`/);
+  assert.match(reader, /`reference\/shell\.md`/);
+  assert.match(reader, /never by default/);
+  // The shell words are reached through the table row, so the one named file must be a row there.
+  assert.ok(
+    referenceTable(skill)?.rows.some((r) => r[0] === '`reference/shell.md`'),
+    'the table has no reference/shell.md row',
+  );
+});
+
+test('shell.md teaches the nine words, each with a line in its example page, and says never by default', (t) => {
+  if (!mdFiles.includes('shell.md')) return t.skip('there is no reference/shell.md in this checkout');
+  const text = read(join(REFERENCE, 'shell.md'));
+  const teaches = teachesOf(text) ?? assert.fail('no teaches comment');
+  assert.deepEqual(teaches, ['ask', 'choose', 'confirm', 'param', 'toggle', 'bucket', 'template', 'preset', 'export']);
+  const page = scan(text)
+    .fences.filter((f) => f.info === 'lede')
+    .map((f) => f.body)
+    .join('');
+  assert.deepEqual(usedWords(page, teaches), teaches);
+  assert.match(text, /Never by default/);
+  assert.match(text, /--shell --artifact|add `--artifact`/);
 });
 
 // ------------------------------------------------------------------------------------------- what each file teaches is true

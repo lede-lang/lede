@@ -150,36 +150,56 @@ function mapSame<T>(xs: T[], f: (x: T) => T): T[] {
   return out.every((x, i) => x === xs[i]) ? xs : out;
 }
 
+/** The longest chain of edges the estimate follows, and the steps it spends looking for it. */
+const MAX_LAYERS = 12;
+const WALK_STEPS = 4000;
+
 /**
- * The height of the slot a diagram holds until it is drawn. A sequence diagram is 72 + 36 per message + 24 per alt/opt frame. A
- * flow diagram is 64 + 72 per layer, a layer being a step of the longest simple chain of edges so far, capped at 480. It
- * only has to be close: the figure takes `min-height`, so a taller drawing grows it once.
+ * The height of the slot a diagram holds until it is drawn, fitted to the drawn heights of the 31 diagrams of the v0.4 benchmark
+ * pages (internal spec, lede-lang/meta). A sequence diagram is 130 + 37 per message + 80 per alt/opt frame. A flow diagram is
+ * 64 + 148 per layer, a layer being a step of the longest simple chain of edges so far. It only has to be close: the drawing
+ * replaces the slot once, and the page below moves by the difference.
  */
 function estimateHeight(d: DiagramBlock): number {
-  if (d.kind === 'sequence') return 72 + 36 * d.edges.length + 24 * (d.frames?.length ?? 0);
+  const key = `${d.nodes.length},${d.edges.length},${d.frames?.length ?? 0}`;
+  const seen = estimates.get(d);
+  if (seen?.key === key) return seen.h;
+  const h = walkHeight(d);
+  estimates.set(d, { key, h });
+  return h;
+}
+
+/** The last estimate per diagram: a growing diagram is estimated on every chunk, and only a new node or edge can change it. */
+const estimates = new WeakMap<DiagramBlock, { key: string; h: number }>();
+
+function walkHeight(d: DiagramBlock): number {
+  if (d.kind === 'sequence') return 130 + 37 * d.edges.length + 80 * (d.frames?.length ?? 0);
   const next = new Map<string, string[]>();
   for (const e of d.edges) {
     add(next, e.from, e.to);
     if (e.both) add(next, e.to, e.from);
   }
-  // Six layers already reach the cap, so the search stops there.
   let best = 1;
+  let steps = 0;
+  const done = () => best >= MAX_LAYERS || steps >= WALK_STEPS;
   const walk = (n: string, seen: Set<string>): void => {
     best = Math.max(best, seen.size);
-    if (best >= 6) return;
     for (const m of next.get(n) ?? []) {
+      if (done()) return;
       if (seen.has(m)) continue;
+      steps++;
       seen.add(m);
       walk(m, seen);
       seen.delete(m);
-      if (best >= 6) return;
     }
   };
   for (const n of next.keys()) {
+    if (done()) break;
     walk(n, new Set([n]));
-    if (best >= 6) break;
   }
-  return Math.min(480, 64 + 72 * best);
+  // Sideways, layers run across the page: the height follows the widest layer, about nodes / layers, not the chain.
+  const across = d.dirExplicit && (d.dir === 'LR' || d.dir === 'RL');
+  return 64 + 148 * (across ? Math.min(MAX_LAYERS, Math.ceil(d.nodes.length / best)) : best);
 }
 
 const slotHtml = (h: number, wide: boolean): string =>
@@ -232,7 +252,11 @@ function inspect(blocks: Block[]): Pick<U, 'diagrams' | 'buckets' | 'decisions' 
     else if (b.type === 'table') {
       reads.add(b.data);
       picks = true;
-    } else if (b.type === 'kpis') for (const k of b.items) if (k.ref) reads.add(k.ref.split('.')[0]);
+    } else if (b.type === 'kpis')
+      for (const k of b.items) {
+        if (k.ref) reads.add(k.ref.split('.')[0]);
+        if (k.spark) reads.add(k.spark.data);
+      }
   });
   return { diagrams, buckets, decisions, reads, picks, exports, statuses };
 }
@@ -312,13 +336,14 @@ class Renderer implements Incremental {
    * far. `controls`: a field or an `export` has arrived, so the stylesheet carries the controls' rules (as `render()`'s does).
    * `editors`: an editor word (`param`, `toggle`, `bucket`, `template` or `preset`) has, so it carries theirs too.
    * `decided`: a decision has, so it carries the card's. `coded`: a highlighted or numbered code fence has (an open one too, which
-   * the tail draws), so it carries the syntax colours and the code rules.
+   * the tail draws), so it carries the syntax colours and the code rules. `shaped`: a donut or a kpi sparkline has, so it carries theirs.
    */
   private readonly fields: QuestionBlock[] = [];
   private controls = false;
   private editors = false;
   private decided = false;
   private coded = false;
+  private shaped = false;
   /** The committed units that hold an `export`. */
   private readonly exportUnits: U[] = [];
 
@@ -406,22 +431,24 @@ class Renderer implements Incremental {
 
   /**
    * A question field joins `fields`. The first field or `export` of the page adds the controls' rules to the stylesheet, the
-   * first editor word (a `preset` too, which is no field) adds the editors', the first decision adds the card's, and the first
-   * highlighted or numbered code fence adds the code rules; true when this block did any of them, so the caller emits the style
+   * first editor word (a `preset` too, which is no field) adds the editors', the first decision adds the card's, the first
+   * highlighted or numbered code fence adds the code rules, and the first donut or kpi sparkline adds theirs; true when this block did any of them, so the caller emits the style
    * (the first block's style is `begin`'s).
    */
   private takeQuestions(block: Block): boolean {
-    const { fields: found, presets, exports, decisions, code } = pageParts([block]);
+    const { fields: found, presets, exports, decisions, code, shapes } = pageParts([block]);
     this.fields.push(...found);
     const controls = !this.controls && (found.length > 0 || exports.length > 0);
     const editors = !this.editors && usesEditors(found, presets);
     const decided = !this.decided && decisions;
     const coded = !this.coded && code;
+    const shaped = !this.shaped && shapes;
     if (controls) this.controls = true;
     if (editors) this.editors = true;
     if (decided) this.decided = true;
     if (coded) this.coded = true;
-    return controls || editors || decided || coded;
+    if (shaped) this.shaped = true;
+    return controls || editors || decided || coded || shaped;
   }
 
   /**
@@ -435,6 +462,7 @@ class Renderer implements Incremental {
       dash,
       decisions: this.decided,
       code: this.coded,
+      shapes: this.shaped,
       theme: this.renderOpts.theme,
     });
   }

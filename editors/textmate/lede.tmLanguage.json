@@ -1168,7 +1168,7 @@
     },
     "meta.chart": {
       "name": "meta.chart.lede",
-      "match": "^\\s*(chart)(?=\\s|$)(?:\\s+(line|area|bar|hbar|range)(?=\\s|$))?(?:\\s+([A-Za-z][\\w-]*)(?=\\s|$))?(.*)$",
+      "match": "^\\s*(chart)(?=\\s|$)(?:\\s+(line|area|bar|hbar|range|donut)(?=\\s|$))?(?:\\s+([A-Za-z][\\w-]*)(?=\\s|$))?(.*)$",
       "captures": {
         "1": {
           "name": "keyword.control.chart.lede"
