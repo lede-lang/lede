@@ -1,4 +1,4 @@
-// Build the three packages from clean and pack them the way npm will see them: pnpm applies each `publishConfig`
+// Build the published packages from clean and pack them the way npm will see them: pnpm applies each `publishConfig`
 // (entries point at dist/) and turns `workspace:*` into the exact version. test/pack.test.ts installs these tarballs,
 // and the release workflow publishes tarballs this script builds the same way, from the same commit.
 //   node scripts/pack.ts <dest-dir>     prints "name@version<TAB>tarball", one per line, in publish order
@@ -9,7 +9,7 @@ import { join, resolve } from 'node:path';
 export const root = resolve(import.meta.dirname, '..');
 
 /** Package directories in publish order: each one after the packages it depends on. */
-export const PACKAGES = ['core', 'render-html', 'cli'] as const;
+export const PACKAGES = ['core', 'render-html', 'stream', 'cli'] as const;
 
 export interface Packed {
   name: string;

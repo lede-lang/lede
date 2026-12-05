@@ -1,0 +1,8 @@
+data a = k,v; x,5; y,-2
+chart donut a
+data b = k,v; x,5; y,lots
+chart donut b
+data c = k,v; x,5; y,
+chart donut c
+data d = k,v; x,x; y,y
+chart donut d

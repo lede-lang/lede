@@ -65,7 +65,8 @@ const MEASURE = `(() => {
     if (c.getClientRects().length > 1) add('2.5', 'inline code "' + c.textContent + '" wraps inside the token');
   }
 
-  for (const svg of document.querySelectorAll('svg')) {
+  // A kpi sparkline sits in its tile, not in a figure, and holds no text.
+  for (const svg of document.querySelectorAll('svg:not(.spark)')) {
     const sr = svg.getBoundingClientRect();
     if (!sr.width) continue;
     const vb = svg.viewBox.baseVal;

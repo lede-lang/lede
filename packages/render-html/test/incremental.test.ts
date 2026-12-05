@@ -1456,3 +1456,16 @@ test('a card title inside an FAQ answer with a flow diagram takes its heading id
     assert.equal(d.end.equal, true, `chunks of ${chunk}: no settle`);
   }
 });
+
+test('a sideways flow holds a slot as tall as its widest layer, not its longest chain', async () => {
+  const chain = Array.from({ length: 8 }, (_, i) => `p: n${i} -> n${i + 1}`);
+  const height = async (dir: string) => {
+    const src = ['# D', '', `diagram p${dir}`, ...chain, '', 'After.', ''].join('\n');
+    const d = await drive(src, { chunk: 8, parse: parseOpts });
+    const p = d.model.log.find((o) => o.op === 'placeholder');
+    return p?.op === 'placeholder' ? p.minHeight : 0;
+  };
+  const down = await height('');
+  const across = await height(' dir=LR');
+  assert.ok(across > 0 && across < down / 3, `LR ${across} against TB ${down}`);
+});

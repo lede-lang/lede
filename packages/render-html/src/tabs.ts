@@ -71,6 +71,7 @@ export async function renderTabs(doc: LedeDocument, parts: readonly TabPart[], o
     dash,
     decisions: features.some((f) => f.decisions),
     code: features.some((f) => f.code),
+    shapes: features.some((f) => f.shapes),
     theme: opts.theme,
   });
   return pageHtml(doc, mh.title, `<style>${sheet}${tabsCss(parts.length)}</style>`, main, '', own, false);

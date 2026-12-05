@@ -219,6 +219,37 @@ const DECISIONS = `/* decision blocks */
 `;
 
 /**
+ * The rules of a `chart donut` and of a kpi sparkline (D89), added only to a page that draws one. The ring is 160px, or 200px on a
+ * phone, and the legend sits beside it when the figure is wide enough for both and under it when not. A tile with a sparkline sets its
+ * value in a box of its own that takes the room the sparkline leaves, so the value is sized to that and never runs under the drawing;
+ * a value too long to stay readable beside it puts the drawing on the next line.
+ */
+const SHAPES = `/* donut and sparkline */
+.donut{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:12px 28px;min-width:0}
+.chart.dn{flex:none;width:160px;height:160px}
+.dn-lg{flex:1 1 220px;min-width:0;max-width:24rem;display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;align-items:baseline;gap:6px 10px;font-size:14px;line-height:1.35;color:var(--fg2)}
+.dn-r{display:contents}
+.dn-lg i{width:10px;height:10px;border-radius:2px;background:currentColor;align-self:center}
+.dn-n{min-width:0;color:var(--fg);overflow-wrap:anywhere}
+.dn-v,.dn-sh{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.dn-sh{min-width:3.6em;font-weight:600;color:var(--fg)}
+.chart .dn-s{stroke:none}
+.chart .dn-t{font:600 22px var(--serif);fill:var(--fg);font-variant-numeric:tabular-nums lining-nums}
+.chart .dn-t1{font-size:18px} .chart .dn-t2{font-size:15px} .chart .dn-t3{font-size:12px}
+.chart .dn-k{font-size:12px;font-weight:600;letter-spacing:.07em;text-transform:uppercase;fill:var(--fg2)}
+.chart .dn-track{stroke:var(--line);stroke-width:28}
+@media (max-width:560px){.chart.dn{width:200px;height:200px} .donut{gap:12px} .dn-lg{flex-basis:100%}}
+.kr{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;min-width:0}
+.kvw{flex:1 1 min(calc(var(--kvn,1) * .67rem),9rem);min-width:0;container-type:inline-size}
+.kvw>.kv{display:block}
+.spark{flex:none;width:64px;height:20px;overflow:visible}
+.spark .sp-l{fill:none;stroke:var(--accent);stroke-width:1.5;stroke-linejoin:round;stroke-linecap:round}
+.spark .sp-d{fill:var(--accent)}
+.kpi.hero .kr{align-self:stretch;flex-direction:column;gap:6px}
+.kpi.hero .kvw{flex:none;width:100%}
+`;
+
+/**
  * The page stylesheet. `tokens` is an operator's validated brand theme (`--theme`, D80): its palette and chart colours replace the
  * house ones in both themes, and the page's own `accent` is not used (the caller leaves it out).
  */
@@ -233,6 +264,8 @@ export function css(opts: {
   decisions?: boolean;
   /** A page that highlights or numbers a code fence: the syntax colours and the code rules. */
   code?: boolean;
+  /** A page that holds a `chart donut` or a kpi with a sparkline (D89): their rules. */
+  shapes?: boolean;
   tokens?: ThemeTokens;
 }): string {
   // Only a hex color that passes AA text contrast reaches the stylesheet (D49, D77); the parser warns on the rest.
@@ -753,7 +786,7 @@ ol.steps.sx>li>.sn{grid-column:2;min-width:0;color:var(--fg2);overflow-wrap:anyw
 .dg .elabel.ans.tn{font-weight:700}
 .et.tn{color:var(--tn);background:var(--tf);border-radius:4px;padding:0 6px;font-weight:600;font-size:14px}
 .dgk-t{min-width:0;overflow-wrap:anywhere}
-${opts.controls ? CONTROLS : ''}${opts.controls && opts.editors ? EDITORS : ''}${opts.dash ? DASH_RULES : ''}${opts.decisions ? DECISIONS : ''}${opts.code ? CODE : ''}`;
+${opts.controls ? CONTROLS : ''}${opts.controls && opts.editors ? EDITORS : ''}${opts.dash ? DASH_RULES : ''}${opts.decisions ? DECISIONS : ''}${opts.code ? CODE : ''}${opts.shapes ? SHAPES : ''}`;
 }
 
 /**

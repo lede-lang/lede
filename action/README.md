@@ -7,7 +7,7 @@ Not released yet: no tag of this repository contains `action/` until a release t
 SHA or a branch of a checkout that has it.
 
 Why a subfolder and not a root `action.yml`: a root manifest would turn the whole repository (a monorepo with a spec, a
-benchmark and three packages) into the action's identity and make every repository tag an action version. A subfolder keeps the
+benchmark and four packages) into the action's identity and make every repository tag an action version. A subfolder keeps the
 two apart and costs one path segment in `uses:`. Moving it to the root later is a rename.
 
 ## Inputs

@@ -6,7 +6,7 @@ model writes instead: a few lines in, one self-contained HTML page out.
 
 - **Five to seven times fewer output tokens** than the same model writing HTML for the same page.
 - **One line per block:** headings, metric tiles, tables, charts, architecture and sequence diagrams, tabs.
-- **One HTML file** with light and dark themes and a phone layout, no JavaScript and no remote fetch.
+- **One HTML file** with light and dark themes and a phone layout, no JavaScript by default and no remote fetch.
 - **Readable while it streams:** the page compiles after every line, so a reader sees the first block at once.
 - **Mistakes fail loudly:** `lede check` names the line and column, and `lede check --fix` repairs the common slips.
 - **Pages can ask questions** (`ask`, `choose`, `confirm`, `export`): `--shell` adds one fixed script, pinned by hash in
@@ -55,7 +55,7 @@ The top of [`examples/kitchen-sink.lede`](examples/kitchen-sink.lede) built by `
   to GitHub Pages on each merge to `main`. To publish your own `.lede` files the same way, copy the workflow in
   [`action/README.md`](action/README.md).
 
-Every page has a phone layout and a dark theme, with no script; this is
+Every page has a phone layout and a dark theme, and an ordinary build has no script; this is
 [an incident report](https://lede-lang.github.io/lede/article/11-incident-report.html) at 390 pixels wide:
 
 <p>
@@ -75,8 +75,9 @@ could not do; the [reference](https://ledelang.dev/reference/) has every keyword
 | `packages/core` | Streaming parser: lines in, typed AST and diagnostics out |
 | `packages/render-html` | AST to page: charts, elkjs diagrams, tables, theme |
 | `packages/cli` | `lede build`, `lede watch`, `lede check`, `lede ast` |
+| `packages/stream` | A browser viewer that shows a page while the model is still writing it ([README](packages/stream/README.md)) |
 | `packages/mcp` | A stdio MCP server with check, compile and spec tools (private, not on npm; [README](packages/mcp/README.md)) |
-| `scripts/pack.ts`, `test/pack.test.ts` | Build and pack the npm tarballs; install and run them (`pnpm test:pack`) |
+| `scripts/pack.ts`, `scripts/bundle-browser.ts`, `test/pack.test.ts` | Build and pack the npm tarballs, each library with a browser bundle in `dist/browser/`; install and run them (`pnpm test:pack`) |
 | `conformance/` | `.lede` cases with expected AST JSON, and error cases with expected diagnostics |
 | `bench/` | Benchmark: tasks, generated outputs, harness, results |
 | `integrations/` | The skill in other agent hosts' formats, generated from `skill/lede/SKILL.md` |
@@ -153,7 +154,11 @@ import { compile } from '@lede-lang/html';
 const { html, doc } = await compile('# Hello\n\nkpi Uptime | 99.97% | +0.02 pts | good');
 ```
 
-The three published packages share one version (the private `packages/mcp` carries it too). To run from a checkout instead: after `pnpm install` (below),
+To show a page while a model is still writing it, [`@lede-lang/stream`](packages/stream/README.md) is a browser viewer: hand
+`LedeStreamView` the chunks and the page grows inside a sandboxed frame. Every page `lede build` writes is script-free;
+`@lede-lang/stream` is a viewer that carries script and shows those pages as they are written.
+
+The four published packages share one version (the private `packages/mcp` carries it too). To run from a checkout instead: after `pnpm install` (below),
 `alias lede="node $PWD/packages/cli/src/cli.ts"`.
 
 ## Use
@@ -168,7 +173,7 @@ node packages/cli/src/cli.ts check page.lede --fix  # repair mechanical slips in
 node packages/cli/src/cli.ts watch page.lede        # rebuilds page.html on save
 pnpm test                                           # unit, streaming and conformance tests
 pnpm typecheck
-pnpm test:pack                                      # pack the three packages, install them with npm, run them
+pnpm test:pack                                      # pack the published packages, install them with npm, run them
 ```
 
 Regenerate conformance expectations after an intentional parser change with
@@ -194,8 +199,8 @@ cost, time and context figures with each writer's own tokenizer.
 ## When not to use Lede
 
 Lede suits a model writing a page for people. For brand-exact design, interactive apps, fixed-structure reports, content that must render on
-GitHub, and the safety limits (a link still needs a click, and three flags change the policy), see
-[docs/when-not-to-use.md](docs/when-not-to-use.md).
+GitHub, and the safety limits (a link still needs a click, and four flags change the policy), and for what a service that renders other people's
+pages should do, see [docs/when-not-to-use.md](docs/when-not-to-use.md).
 
 ## Contributing
 

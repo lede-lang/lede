@@ -1,13 +1,13 @@
 name: release
 
-# Stages @lede-lang/core, @lede-lang/html and @lede-lang/cli on npm, with provenance (D48, D61).
+# Stages @lede-lang/core, @lede-lang/html, @lede-lang/stream and @lede-lang/cli on npm, with provenance (D48, D61).
 #
 # Started by the GitHub release that changelog.yml publishes for every version (D60), or by hand, and only from a public repository.
 # Nothing is published before the public repository exists (D45), and npm provenance needs a public repository anyway; in a private
 # one both jobs are skipped. The build job tests and packs and writes what it packed to the run summary; the publish job then runs
 # `npm stage publish` with no approval on the GitHub side (D88: the `npm` environment has no required reviewers), which uploads the
 # tarballs without making them public. The one manual check is on npm (D61): a maintainer approves each staged version on
-# npmjs.com (Staged Packages tab) or with `npm stage approve <stage-id>`, with 2FA. Core and html first, then cli.
+# npmjs.com (Staged Packages tab) or with `npm stage approve <stage-id>`, with 2FA. Core and html first, then stream, then cli.
 # A tag push does not start it: the release commit says [skip ci], and GitHub applies that to the push of a tag on that commit too.
 #
 # Authentication is npm trusted publishing (OIDC): each package on npmjs.com names this repository, this file
@@ -16,7 +16,7 @@ name: release
 # publishing is set up. Staging a package that does not exist makes npm publish a public placeholder, 0.0.0-stage.
 #
 # The build job tests and packs; the publish job, the only one with an OIDC token, stages those tarballs.
-# Versions move in lockstep: pnpm pins `workspace:*` to the exact version, and test:pack fails if the three differ.
+# Versions move in lockstep: pnpm pins `workspace:*` to the exact version, and test:pack fails if the four differ.
 # A version already on npm is skipped, so a run that failed halfway can be rerun. A version already staged is not detected:
 # reject the older stage with `npm stage reject <stage-id>` before rerunning.
 
@@ -69,7 +69,8 @@ jobs:
           pnpm --filter ./bench exec playwright-core install --with-deps chromium
           echo "CHROME=$(pnpm --filter ./bench exec node -e "import('playwright-core').then(m=>console.log(m.chromium.executablePath()))")" >> "$GITHUB_ENV"
       - run: pnpm test
-      - run: pnpm test:pack
+      # With a Chromium installed above, the browser bundle is loaded in it too, and a missing one fails instead of skipping.
+      - run: LEDE_REQUIRE_CHROME=1 pnpm test:pack
       - name: Pack
         run: |
           mkdir -p "$RUNNER_TEMP/release"
@@ -144,6 +145,12 @@ jobs:
               echo "$spec is already on npm; skipped"
               continue
             fi
+            # A package new to npm waits for a maintainer to create it and its trusted publisher: staging it here would
+            # publish a public 0.0.0-stage placeholder. No staged package depends on @lede-lang/stream, so the rest go ahead.
+            if [ -z "$(npm view "${spec%@*}" name 2>/dev/null)" ]; then
+              echo "::warning::${spec%@*} is not on npm yet; not staged until a maintainer creates it"
+              continue
+            fi
             # The ./ matters: npm reads a bare "release/x.tgz" as the GitHub repository release/x.tgz.
             npm stage publish "./release/$(basename "$file")" --access public --provenance
           done < release/packed.tsv
@@ -151,7 +158,7 @@ jobs:
           {
             echo "## Staged on npm"
             echo
-            echo "Nothing is public yet. Approve each version with 2FA, core and html before cli: on npmjs.com, Staged Packages tab, or \`npm stage approve <stage-id>\`."
+            echo "Nothing is public yet. Approve each version with 2FA, core and html, then stream, then cli: on npmjs.com, Staged Packages tab, or \`npm stage approve <stage-id>\`."
             while IFS=$'\t' read -r spec file; do
               echo
               echo "\`${spec%@*}\`"

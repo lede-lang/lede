@@ -1,0 +1,131 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "type": "data",
+      "name": "lat",
+      "line": 1
+    },
+    {
+      "type": "kpis",
+      "items": [
+        {
+          "label": "Latency",
+          "value": "180",
+          "delta": "+9",
+          "tone": null,
+          "note": "",
+          "ref": "lat.p99",
+          "spark": {
+            "data": "lat",
+            "column": "p99"
+          }
+        },
+        {
+          "label": "Errors",
+          "value": "2",
+          "delta": "-1",
+          "tone": "good",
+          "note": "",
+          "ref": null,
+          "spark": {
+            "data": "lat",
+            "column": "errors"
+          }
+        },
+        {
+          "label": "Done",
+          "value": "58%",
+          "delta": "+3",
+          "tone": null,
+          "note": "",
+          "ref": null,
+          "bar": true,
+          "spark": {
+            "data": "lat",
+            "column": "p99"
+          }
+        },
+        {
+          "label": "Nothing",
+          "value": "1",
+          "delta": "",
+          "tone": null,
+          "note": "",
+          "ref": null
+        },
+        {
+          "label": "Day",
+          "value": "Fri",
+          "delta": "",
+          "tone": null,
+          "note": "",
+          "ref": null
+        }
+      ],
+      "line": 2
+    }
+  ],
+  "data": {
+    "lat": {
+      "name": "lat",
+      "columns": [
+        "day",
+        "p99",
+        "errors"
+      ],
+      "rows": [
+        [
+          "Mon",
+          "140",
+          "3"
+        ],
+        [
+          "Tue",
+          "152",
+          "2"
+        ],
+        [
+          "Wed",
+          "149",
+          "4"
+        ],
+        [
+          "Thu",
+          "171",
+          "1"
+        ],
+        [
+          "Fri",
+          "180",
+          "2"
+        ]
+      ],
+      "line": 1
+    }
+  },
+  "diagnostics": [
+    {
+      "severity": "warning",
+      "code": "kpi-spark",
+      "message": "spark=nope.x: no data named nope is declared above this line; the tile is drawn without it",
+      "line": 5,
+      "col": 5,
+      "detail": {
+        "data": "nope",
+        "column": "x"
+      }
+    },
+    {
+      "severity": "warning",
+      "code": "kpi-spark",
+      "message": "spark=lat.day: lat.day has no numbers, and a line needs two; the tile is drawn without it",
+      "line": 6,
+      "col": 5,
+      "detail": {
+        "data": "lat",
+        "column": "day"
+      }
+    }
+  ]
+}

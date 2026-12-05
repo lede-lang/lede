@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Lede stream bench</title>
+<style>body{margin:0}#c,#h{height:100vh}#c iframe,#h iframe{width:100%;height:100%;border:0;display:block}</style>
+</head>
+<body>
+<div id="c"></div>
+<div id="h" hidden></div>
+<script>
+// Before the bundle loads: count the Workers the page starts.
+window.workers = 0;
+{
+  const Real = window.Worker;
+  window.Worker = class extends Real {
+    constructor(url, options) {
+      super(url, options);
+      window.workers++;
+    }
+  };
+}
+</script>
+<script type="module">
+// The host page of bench/src/stream-bench.ts. `run` streams one Lede page through the viewer and `runHtml` streams one HTML page into
+// a sandboxed frame with document.write, both one chunk every `ms` milliseconds, and both measured the same way:
+// - paint: for each chunk that ends a line and changed the frame's document, the time from just before the write to the host
+//   window's next animation frame (host and frame are same-origin and share one rendering lifecycle);
+// - shift: the sum of every layout-shift entry without recent input, from an observer made on the frame's window;
+// - long tasks: the host window's `longtask` entries.
+import { LedeStreamView } from './b/lede-stream.js';
+
+const norm = (html) => html.replace(/>\s+</g, '><').trim();
+const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
+const frame = () => new Promise((done) => requestAnimationFrame(() => done(performance.now())));
+const quantile = (xs, q) => {
+  if (!xs.length) return null;
+  const s = xs.toSorted((a, b) => a - b);
+  return s[Math.min(s.length - 1, Math.floor(q * s.length))];
+};
+
+function watch(win, node) {
+  const m = { shift: 0, shifts: 0, long: 0 };
+  const shifts = new win.PerformanceObserver((list) => {
+    for (const e of list.getEntries()) {
+      if (e.hadRecentInput) continue;
+      m.shift += e.value;
+      m.shifts++;
+    }
+  });
+  shifts.observe({ type: 'layout-shift', buffered: true });
+  const long = new PerformanceObserver((list) => {
+    m.long += list.getEntries().length;
+  });
+  long.observe({ type: 'longtask' });
+  const changes = new win.MutationObserver(() => {});
+  changes.observe(node, { childList: true, subtree: true, characterData: true });
+  return {
+    m,
+    changed: () => changes.takeRecords().length > 0,
+    async stop() {
+      await frame();
+      await frame();
+      await sleep(150);
+      for (const e of shifts.takeRecords()) if (!e.hadRecentInput) (m.shift += e.value), m.shifts++;
+      m.long += long.takeRecords().length;
+      shifts.disconnect();
+      long.disconnect();
+      changes.disconnect();
+    },
+  };
+}
+
+/** Writes the chunks on a fixed clock and returns the paint delays of the chunks that ended a line and changed the page. */
+async function play(chunks, ms, write, changed) {
+  const paints = [];
+  const marks = [];
+  const start = performance.now();
+  for (const [i, chunk] of chunks.entries()) {
+    const wait = start + i * ms - performance.now();
+    if (wait > 0) await sleep(wait);
+    const t0 = performance.now();
+    write(chunk);
+    const moved = changed();
+    if (moved && chunk.includes('\n')) {
+      marks.push(performance.timeOrigin + t0);
+      paints.push(frame().then((t) => t - t0));
+    }
+  }
+  return { paints: await Promise.all(paints), marks, lateMs: performance.now() - start - chunks.length * ms };
+}
+
+const figures = (r) => ({
+  firstPaintMs: r.paints[0] ?? null,
+  unitPaintP50: quantile(r.paints, 0.5),
+  unitPaintP95: quantile(r.paints, 0.95),
+  units: r.paints.length,
+  marks: r.marks,
+  lateMs: r.lateMs,
+});
+
+window.run = async (chunks, ms, expected) => {
+  const view = new LedeStreamView(document.getElementById('c'), { settle: false });
+  await view.ready;
+  const doc = view.frame.contentDocument;
+  const main = doc.querySelector('main');
+  const w = watch(view.frame.contentWindow, main);
+  const r = await play(chunks, ms, (c) => view.write(c), w.changed);
+  const end = await view.end();
+  await w.stop();
+  const t = document.createElement('template');
+  t.innerHTML = expected;
+  const error = end.placeholderError;
+  return {
+    ...figures(r),
+    cls: w.m.shift,
+    shifts: w.m.shifts,
+    longTasks: w.m.long,
+    workerCount: window.workers,
+    regroups: end.regroups,
+    repicks: end.repicks,
+    reseals: end.reseals,
+    holdMsP95: quantile(end.holdMs, 0.95),
+    proseFlips: end.proseFlips,
+    shiftAssumed: end.shiftAssumed,
+    lateMeta: end.lateMeta,
+    settled: end.settled,
+    countMismatch: end.countMismatch,
+    firstDiff: end.firstDiff,
+    settleCauses: end.causes,
+    reportedEqual: end.equal,
+    domEqualPreSettle: norm(main.outerHTML) === norm(t.content.firstElementChild.outerHTML),
+    placeholderErrorPx: error.length ? error.reduce((a, x) => a + Math.abs(x), 0) / error.length : null,
+  };
+};
+
+window.runHtml = async (chunks, ms) => {
+  document.getElementById('c').hidden = true;
+  const host = document.getElementById('h');
+  host.hidden = false;
+  const f = document.createElement('iframe');
+  f.setAttribute('sandbox', 'allow-same-origin');
+  host.append(f);
+  await frame();
+  const doc = f.contentDocument;
+  doc.open();
+  const w = watch(f.contentWindow, doc);
+  const r = await play(chunks, ms, (c) => doc.write(c), w.changed);
+  doc.close();
+  await w.stop();
+  return { ...figures(r), cls: w.m.shift, shifts: w.m.shifts, longTasks: w.m.long, workerCount: window.workers };
+};
+window.ready = true;
+</script>
+</body>
+</html>

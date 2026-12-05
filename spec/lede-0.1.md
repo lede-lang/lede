@@ -80,7 +80,7 @@ row          = field , { "," , field } ;
 field        = quoted-string | { any-char - ( "," | ";" ) } ;
 
 chart        = "chart" , WS , chart-kind , WS , ID , { WS , ( option | "stack" | "labels" ) } ;
-chart-kind   = "line" | "area" | "bar" | "hbar" ;
+chart-kind   = "line" | "area" | "bar" | "hbar" | "donut" ;
 table        = "table" , WS , ( ID , { WS , option } | { option , WS } , "=" , WS , ( csv | pipe-header ) ) ;
 pipe-header  = pipe-fields ;                              (* chosen over csv when a separator sits outside double quotes; the table then has no rows on its line *)
 pipe-fields  = pipe-field , { WS , "|" , WS , pipe-field } ;   (* a "|" with whitespace or an end of the text on each side separates; see §2 *)
@@ -296,7 +296,7 @@ Numbers in cells: an optional sign, digits, optional decimals; `,` `$` `€` `£
 trailing unit among `ms s gb mb tb x × pt pts` are ignored. Anything else is non-numeric.
 
 ### 4.12 Chart
-`chart KIND DATA [options] [flags]`, KIND ∈ `line area bar hbar`.
+`chart KIND DATA [options] [flags]`, KIND ∈ `line area bar hbar donut`.
 
 | Option | Default | Meaning |
 |---|---|---|
@@ -312,10 +312,20 @@ trailing unit among `ms s gb mb tb x × pt pts` are ignored. Anything else is no
 
 Bars and areas always include zero. A line chart starts at zero only when its minimum is below
 half its maximum; otherwise the axis is padded around the data.
+
+`chart donut` draws one ring of shares, each row of the data one slice. It reads `x=` (the slice names), one `y=` column (the
+values), `title=`, `unit=`, `focus=` and `labels`; `stack`, `mark=`, `target=`, `min=`, `max=` and `hatch=` mean nothing on a ring and are
+ignored with one W `chart-option` each. The ring shows the total at its centre, a legend beside it (under it on a phone) with each name,
+value and share, and a data table in a `<details>` with a Share column. Shares are in tenths of a percent, rounded by largest remainder, so
+the printed shares always add to 100. A zero value keeps its row in the legend and table but draws no slice. `focus=name` keeps that
+slice's own color and greys the rest. The first 8 rows are named slices; the remaining rows are summed into one grey `Other` slice (W
+`chart-donut`), and the table still lists every row; `focus=` on a folded row is W `chart-option`. An empty cell makes no slice. A value that is not a number, or is negative, is
+E `chart-donut` and no chart is drawn: the parts of a whole have no sign, so nothing is clamped or guessed. Without `y=`, a data set with no numeric column besides `x` is
+E `chart-no-series`. Rows are not sorted; the writer's order is kept.
 - E `chart-kind`, `missing-data`, `unknown-data`, `unknown-column`, `chart-no-series`,
-  `chart-option` (non-numeric `min`/`max`).
-- W `non-numeric` (cells left out), `chart-option` (unknown option, `stack` on a line chart, or `min=` not below `max=`: both
-  are then ignored). Words that spill out of an unquoted value (`title=Deploys per week`) are one warning that names the option
+  `chart-option` (non-numeric `min`/`max`), `chart-donut` (a value of a donut that is not a number or is negative).
+- W `non-numeric` (cells left out), `chart-donut` (more than 8 rows on a donut; the rest are folded into `Other`), `chart-option` (unknown option, `stack` on a line chart, an option a donut does not use, or `min=` not below `max=`: each
+  is then ignored). Words that spill out of an unquoted value (`title=Deploys per week`) are one warning that names the option
   as it was probably meant (`title="Deploys per week"`), and a `"` that is never closed is a warning too, since the rest of the
   line became its value; `table-option` and `diagram-option` report both the same way. One of `min=` and `max=` given alone is
   ignored by the renderer, with no diagnostic, when it would leave no range against the end the data sets (`max=-5` over
@@ -364,7 +374,14 @@ table [options] = Option | Cost, USD | Verdict
 - The 4th field is a tone if it is exactly `good`, `bad` or `neutral`, otherwise a note. Tone
   colors the delta; without one the delta is neutral. Direction is always shown with a glyph,
   so meaning never depends on color.
-- E `kpi-syntax` (no `|`, empty label or value), `kpi-ref`. W `kpi-syntax` (> 4 fields).
+- A field `spark=DATA.column`, after the value, draws a sparkline of that column beside the value: a 64 by 20 line over the
+  column's last 64 numbers in row order, scaled to their own range, with a dot on the last one. It is a picture of the trend and
+  names its range to a screen reader (`trend of p99, 5 points, 140 to 180`); it has no axis or labels, and the value and delta keep
+  the tile's meaning without it. Like `bar` it may sit in any field after the value and is removed before the rest are read, so it
+  does not count toward the 4-field warning. The data is read as `=data.column` is: declared above the line, the column named as `x=` names
+  one. A column with fewer than 2 numbers, an unknown data set or column, or a second `spark=` on the same tile is W `kpi-spark`
+  and the tile is drawn without it. AST: `spark: { data, column }` (canonical names), omitted when unused or refused.
+- E `kpi-syntax` (no `|`, empty label or value), `kpi-ref`. W `kpi-syntax` (> 4 fields), `kpi-spark`.
 
 ### 4.16 Image and grid
 `image SRC "alt text" [caption="…"]`. Alt text is required (E `image-alt`). A source must be a
@@ -910,6 +927,13 @@ written anywhere else was given on its declaration.
 of §6; its `decision-seal` adds nothing), with the stylesheet gaining its rules when the first one arrives. An `export` lists the fields, the bucket items and the title read so far and is drawn again, in place,
   when a later field, item or the title changes what it lists. The `shell` option has no effect on this form, which draws the ordinary page. The layout engine for flow diagrams (elkjs) is loaded when the first flow diagram is laid
   out, and `setLayoutEngine(fn)` replaces it.
+- `@lede-lang/stream` is the browser host of that form: `new LedeStreamView(container, options)` makes an `iframe` sandboxed with
+  `allow-same-origin` only, whose document carries the policy above, and `write(chunk)`, `end()` and `reset()` apply the operations
+  to it. `write` returns with every unit but a flow drawing on the page; `end` applies meta written after the first block (each
+  reported to `onDiagnostic` as the viewer's warning `late-meta` `{key}`; the compiler reports none), settles the page against
+  `render()` and resolves to the settle's report. Flow diagrams are laid out in a Web Worker started at the first one. The viewer is
+  script and runs in the host page; the page it draws, like every page `render()` writes without `shell`, runs none. It takes no
+  `allowRemote` and no `unsafeHtml`.
 
 ## 8. Versioning
 The spec version is independent of package versions. 0.x minor versions may change grammar
@@ -1129,6 +1153,9 @@ the five tones. So does `note-kind` (§4.7) `{word, use}`. So does `meta-url` (�
 form of `data-redefined` (§4.11) `{name, columns, redefined}`; the warning of the same code has none. The tab codes (§4.21) carry it:
 `tab-trailing` `{first}`, `tab-duplicate` `{path}`, `tab-count` `{count, max}`, `tab-path` `{path, kind}`, `tab-stale` `{path, pinned,
 actual}`, `tab-nested` `{path}`, `tab-part-meta` `{key, part}` and `tab-field-clash` `{name, other}`.
+`chart-donut` (§4.12) carries `{kind: "value", row, column, value}` for the error (the row as 1-based among the data's rows, the column
+and the cell as written) and `{kind: "folded", folded}` for the warning (the number of rows summed into `Other`); `kpi-spark` (§4.15)
+carries `{data, column}` as written after `spark=`; for a second `spark=` on a tile `data` is empty and `column` is the field as written. `--fix` leaves both.
 New keys may be added; existing ones are not removed or retyped within 0.x.
 
 `--fix` rewrites each file to repair mechanical slips and prints one line per repair. It repairs:
@@ -1359,12 +1386,12 @@ line         = … | keyword-line | … ;                    (* unchanged order 
 keyword-line = data | chart | table | kpi | diagram | image | grid | cards | step ;
 cards        = "cards" ;                                 (* alone on the line; "cards TEXT" is text *)
 step         = "step" , WS , title , [ "|" , due , [ "|" , note ] ] ;
-chart-kind   = "line" | "area" | "bar" | "hbar" | "range" ;
+chart-kind   = "line" | "area" | "bar" | "hbar" | "range" | "donut" ;
 chart-range  = "chart" , WS , "range" , WS , ID , { WS , ( "from=" col | "to=" col | "at=" col
              | "bands=" value , { "," , value } | option ) } ;
 chart-opt    = … | "labels=end" | "labels=all" | "hatch=" ( x-value | quoted-string ) ;
 table-opt    = … | "target=" col ;
-kpi          = "kpi" , WS , label , "|" , value , { "|" , field } ;   (* a field exactly "bar" after the value is the bar flag *)
+kpi          = "kpi" , WS , label , "|" , value , { "|" , field } ;   (* a field exactly "bar" after the value is the bar flag; "spark=" ID "." column is the sparkline (§4.15) *)
 diagram-stmt = "legend" | group-stmt | note-stmt | edge-stmt | node-stmt ;   (* "legend" alone *)
 ```
 

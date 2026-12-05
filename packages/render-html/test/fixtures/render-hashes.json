@@ -864,6 +864,21 @@
     "fragment": "770c9a3c02cce0d0207349c6814c7b411de4f44e97256e8dda542f1ef49d0a3b",
     "artifact": "9492eda839e81b966a800efb498853aaec3aca65f01837b461a19989fba86fa5"
   },
+  "conformance/cases/donut.lede": {
+    "ordinary": "980ae53eacb33382319a0ad8046d1193ac66c1eaa8a4a9473d1b683bff951699",
+    "fragment": "3f32fe6e85813ea70b6ea4418c021d65832d10f7e350e26b6e05f4951fa24266",
+    "artifact": "2c1fe6a5238e4b93148f76f8ab3b0dae8c5fb4ce452afdd5edebb1f0274a081f"
+  },
+  "conformance/cases/kpi-spark.lede": {
+    "ordinary": "bbd61044d653d193bb79a22fee7963ce0a7f08c852a7b57aa007dae2d1b3e57e",
+    "fragment": "bb8a249bd3833c6268a1c4e25f1e70cb45c64bc39b600d2a83132d9528813b2c",
+    "artifact": "ca6b53e93056bed25f734cd1060294c2498349d8e204a568678026f997604a72"
+  },
+  "conformance/errors/chart-donut-value.lede": {
+    "ordinary": "2f8e69062de6a0a37ef3beb7f8165d6afbcbc8d78dafd532de6d848188b774d3",
+    "fragment": "5050b153a59311b4b9b1d1f1b4d30ea582a00a3b77b4f5aff6f740ccaf56d16a",
+    "artifact": "2cbe855c238af1b24f0c12cb2b9ad13c9a7e2e851407b589868ec7127c561a80"
+  },
   "conformance/errors/e01-unknown-data.lede": {
     "ordinary": "bbd2e2b0a4c27a245639b9ca41334d2719b6d6a913ed691a0ee2d5e34f1c1bd7",
     "fragment": "8dcc3b19dc4077a5552fac6bc496da62a1216385482f7fd7b314b6953876fd8e",
@@ -1405,6 +1420,11 @@
     "fragment": "76f819a8a7b88c1200f8a70365e1dc57727c7996950d6e12c8cba777707b7f31",
     "artifact": "3ee9db2063cd01fb5be0a5e0ff045c574ba62eab43e7a6af23165cbfcac325f7"
   },
+  "examples/parity/donut.lede": {
+    "ordinary": "39e841f078bebdcea2b2597921db6df07aa289949650968842c79eb311de88db",
+    "fragment": "28605e446fd13352fc990cf72071fda9c67897ad85a1f87ae4d5304dc8498cb2",
+    "artifact": "e71e44dfd1bc1d51c437c9893179363808a821e6c985213ec94521ff0fb9f28a"
+  },
   "examples/parity/edge-tones.lede": {
     "ordinary": "44e564983d8686c7cd31fca89c3f5c3503ce3b893a29708be1b83fb050c4155c",
     "fragment": "d14c030ef526b0a9d2d83a39f293b674952b751cd84181cd9971d47083f9146d",
@@ -1492,6 +1512,12 @@
     "ordinary": "d88877b15d2c5ddee7d16d4c480acc77a0fdcddc802ca1b194cf251939b8ca80",
     "fragment": "9340d11898173465fe8a639269a8716ff3b15af29befb55ff1f76c54dfbd11ef",
     "artifact": "279be68312e5f924760536bf2e775b60e49ed7b30f2bbdc07722a959f6233d9b"
+  },
+  "examples/shell/decision-page.lede": {
+    "ordinary": "2f333b8ddf52a1c1af958c645474c658fead2e4dd14c633e86cf4131379ccab5",
+    "fragment": "892cebdcef5b0684f2b87b3a257dac89de215ed0dd8a7db98bd70ac6490fa45e",
+    "artifact": "3d58d093adab1e6c9e9fe2a65209ab10e12ed5a1fed7068522c012e7e880dcc7",
+    "shell": "c4a69cc237916c57e44d1e34f4ef020b53fa5d68f97023a3a3ec5b438d63047d"
   },
   "examples/spike-a/area-markers.lede": {
     "ordinary": "91f2b1b704de2f12e87fc5ef9ac444c15160042de9eb157cfed0cf0c0e9c7bfb",

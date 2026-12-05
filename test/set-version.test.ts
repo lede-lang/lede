@@ -36,6 +36,8 @@ test('the plugin manifests end up at the CLI version, as plugin-manifests.test.t
   assert.equal(json('skill/.codex-plugin/plugin.json').version, '0.4.7');
   assert.equal(json('integrations/gemini/gemini-extension.json').version, '0.4.7');
   assert.equal(json('packages/mcp/package.json').version, '0.4.7');
+  assert.ok(VERSION_FILES.includes('packages/stream/package.json'), 'the viewer moves with the others');
+  assert.equal(json('packages/stream/package.json').version, '0.4.7');
 });
 
 test('the release commit carries every file the version is written to', () => {

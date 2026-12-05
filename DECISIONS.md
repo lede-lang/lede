@@ -625,6 +625,9 @@ it, and stderr says so); it is allowed with `--artifact`, where the data block a
 whether the runtime runs, and refused with `--unsafe-html`. Rejected: reading a malformed question line as prose, which keeps old
 prose safe and hides slips; a built-in reason on `confirm` (post-launch).
 
+Result 2026-12-05, Artifact host: `--shell --artifact` ran in the Claude Artifact viewer and the host's policy let the runtime work; the
+record is the result line under D65.
+
 ## D65. The shell grows five editor words on the same runtime; the article's interaction rows get their verdict
 D39's seven interaction rows get the opt-in shell the owner approved (D43), built on D63 and D64 rather than on the earlier shell-only
 design: `param NAME [unit=U] | LABEL | DEFAULT MIN MAX STEP` (a slider with a number box), `toggle NAME [on|off] [needs=A,B] | LABEL`
@@ -650,6 +653,18 @@ below as they are measured. Rejected: an `item` keyword (the `NAME:` form exists
 drag and drop, `select`, a token count in templates, raising the runtime limit, and a `diff` format (`prompt` is the diff). Internal
 spec `lede-shell-editors`, lede-lang/meta.
 
+Result 2026-12-05, Artifact host: `examples/parity/editors.lede` built with `--shell --artifact` (58.8 KB) and published through the
+Artifact tool from the built file, which the tool accepts without a doctype. In the Artifact viewer the runtime ran inside the viewer's
+frame, so the "Runs" policy applies: clicking a radio changed the export text ("triage: ... moved to Next (was Now)"), Copy reported
+"Copied" (the Clipboard API is allowed when called from a click, so the select-by-hand fallback was not needed), and the console held no
+errors. Not checked: phone width, the real claude.ai page (as opposed to the viewer bundle) and the host's own policy header. So `--shell`
+with `--artifact` is a supported route, and the skill now says to use it for a page the reader changes; the host's policy, not the
+page's, decides, which is why a service that renders pages it did not write keeps the ordinary `build`.
+
+Result 2026-12-05, `skill/lede/reference/shell.md`: not measured (no API key). `@anthropic-ai/tokenizer` times 1.387 (D55's ratio) puts
+it at 699 tokens against the budget of 700, so a recount with `count-text.ts --budgets` may move it over; `budgets.json` holds its
+SHA-256 and no count until then.
+
 
 ## D66. The skill publishes Claude Artifacts through `lede build --artifact`; D59's hold lifts on one measured page
 Owner's decision (2026-11-02, issue #25). D59 held the skill text until a published artifact had been seen to render. The check is
@@ -670,6 +685,14 @@ size and the measured token counts are appended to this entry when they exist. R
 auto-inlining a relative image (reads files with no size bound and changes the `<main>` bytes D59 promised equal); a pixel diff of
 screenshots as the check (fonts differ across machines; the probe compares what the page controls). Spec: internal spec
 `lede-artifact-publishing`, lede-lang/meta.
+
+Result 2026-12-05, render check: `examples/kitchen-sink.lede` built with `--artifact` is 84.6 KB with no diagnostics. Published through the
+Artifact tool and opened in the Artifact viewer, it renders correctly in light and dark (the host's `data-theme` switch works): title,
+kpi tiles, diagram and charts are all drawn, and the console held no errors. The check was made in the viewer by eye; no per-comparison
+numbers from the probe are recorded here, phone width was not checked, and the page was not opened on claude.ai itself (the viewer is
+the host's bundle, not that page). The skill section and description landed with this result. Token counts: not measured, no API key;
+the section's text, estimated with `@anthropic-ai/tokenizer` times 1.387, is about 273 tokens against its budget of 250, and the whole
+`SKILL.md` about 5,080, so both need `count-text.ts` before the section is called within budget.
 
 
 ## D67. Refinement test first, then a fresh hashed held-out round; both bars fixed before generation
@@ -1279,3 +1302,53 @@ is unchanged and required: each staged version is public only after a maintainer
 the packages' version, and the publish job runs no repository code and stages exactly the tested tarballs. (A first version of
 this entry, merged and reverted the same day, had replaced staging with `npm publish`; npm refuses that for this repository's
 trusted publisher with `E_STAGE_REQUIRED`, and the owner keeps staging.)
+
+## D89. `chart donut` and `spark=` on a kpi tile are the first words taught only in an on-demand reference file
+Issue #33 asked for a ring of shares and a small trend line in a tile. Both ship as zero-script SVG, and both are taught only in
+`skill/lede/reference/charts.md` (D72): the model reference, `spec/model-spec.md` (the 2,910-token cap, D55) and `SKILL.md` do not
+change.
+
+`chart donut DATA` draws one numeric column, a slice per row in the writer's order, as a ring with the total at its centre, a legend
+(beside the ring, under it on a phone) and the data table in a `<details>` with a Share column. It reads `x=`, one `y=`, `title=`,
+`unit=`, `focus=` and `labels`; `stack`, `mark=`, `target=`, `min=`, `max=` and `hatch=` mean nothing on a ring and are ignored with
+one W `chart-option` each. Shares are tenths of a percent rounded by largest remainder, so the printed shares add to 100. "At most
+8 slices" is read as 8 named slices and one grey `Other` that sums the rest (W `chart-donut` `{kind: "folded", folded}`), so a ring
+has at most 9 and the table still lists every row; a zero value keeps its legend row and draws no slice. A value that is not a number
+or is negative is E `chart-donut` `{kind: "value", row, column, value}` and no chart is made: the parts of a whole have no sign, and
+clamping a value would print a share the data does not hold. Rejected: a pie (no hole for the total), several series on one ring,
+and sorting the rows (the writer's order is kept).
+
+`kpi L | V | D | T | spark=DATA.column` draws the last 64 numbers of that column as a 64 by 20 polyline scaled to its own range, with
+a dot on the last point, after the value. The line has no axis, so the value and delta still carry the meaning; its `aria-label`
+names the range (`trend of p99, 5 points, 140 to 180`). A column with fewer than 2 numbers, an unknown data set or column, or a second
+`spark=` on a tile is W `kpi-spark` `{data, column}` and the tile is drawn without it. A value too long to stay at a readable size
+beside the line puts the line on the next row of the tile instead of shrinking the value.
+
+New rules ship behind a `shapes` style feature, as `controls`, `editors` and `dash` do: a page with neither word compiles to the
+bytes it had before (every existing entry of `render-hashes.json` and `layout-classes.json` is unchanged; the four files new in
+this change are the only additions), and the incremental renderer turns the rules on when the first donut or spark tile streams in.
+`spark=` reads its data set, so the incremental renderer treats it as a read of that set. Text in titles, units, labels and column
+names goes through the same escaping as the other charts, and the security corpus now covers it.
+
+Collisions: the words were free. On the base commit (922cb55) no tracked `.lede` file holds `chart donut` or `spark=` (0 of every
+tracked `.lede` file), so no page changes meaning; the only tracked files with either string are the probe scorer
+`bench/src/check-probe.ts` and its test, which use them as example words.
+
+Not done: the probe round the issue proposed (writers who read only the reference file and are scored by `bench/src/check-probe.ts`)
+did not run, because the session had no API key. `charts.md` carries a budget of 120 tokens and no count until
+`node bench/src/count-text.ts --budgets` runs with credentials. `SKILL.md`'s "Reference files" table names the file, so a writer loads
+it by trigger; whether the words earn their place is the probe round's question.
+
+## D90. The skill names `--shell --artifact` for a page the reader changes, and keeps "never by default" in SKILL.md
+The Artifact viewer ran the hash-pinned runtime and allowed Copy from a click (result line under D65, 2026-12-05), so the hold on naming
+`--shell` with `--artifact` in the skill (issue #20; D64 left it to the host's policy) lifts for that host. `reference/shell.md` says to
+add `--artifact` when the page is published as a Claude Artifact, and the "Publishing as a Claude Artifact" section keeps the text
+the artifact design gave it: its last sentence, that a page needing the tool's runtime (a shared database, asking Claude, saved state)
+stays HTML, is still true, because the shell supplies no database, no model call and no stored state. D72 folded D65's 12-line section into
+one table row; the skill keeps that row (the trigger) and adds a three-line section, "Pages the reader changes", so that "never by
+default" is in the text every load reads and not only in a file loaded by trigger. The claim is for one host as checked: the viewer, not
+claude.ai itself and not phone width; a host that blocks the script leaves the page as its static review (D63). The plugin, marketplace
+and README blurbs that said "no JavaScript" now say "by default" or "in an ordinary build", and `docs/when-not-to-use.md` gains a section
+for services that render pages they did not write: keep the ordinary `build`, never `--shell`. Rejected: naming `--shell` in the skill
+description or the model reference (the cap of D55 is full, and every page would pay for a rare case); rewriting the Artifact section's
+last sentence (it holds for the shell too). Internal specs `lede-shell-editors` and `lede-artifact-publishing`, lede-lang/meta.

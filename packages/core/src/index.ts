@@ -9,6 +9,7 @@ export {
   META_KEYS,
   NOTE_KINDS,
   TAB_MAX,
+  DONUT_SLICES,
   type ParseHooks,
   type ParseOptions,
 } from './parser.ts';

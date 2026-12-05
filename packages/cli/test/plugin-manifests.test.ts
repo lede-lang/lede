@@ -45,3 +45,24 @@ test('SKILL.md says how to get the compiler, and names the CLI package', () => {
   assert.ok(skill.includes(`npx ${name} build`), 'the npx line');
   assert.match(skill, /ask the user before installing/);
 });
+
+// The plugin and marketplace blurbs name Claude Artifacts, as the skill description does, and qualify "no JavaScript": a page built
+// with --shell carries one fixed, hashed script (D63), so the claim is true of the default build only.
+test('plugin and marketplace descriptions name Claude Artifacts and qualify "no JavaScript"', () => {
+  const claude = json('skill/.claude-plugin/plugin.json');
+  const codex = json('skill/.codex-plugin/plugin.json');
+  const market = json('.claude-plugin/marketplace.json');
+  const blurbs = [
+    claude.description,
+    codex.description,
+    codex.interface.shortDescription,
+    codex.interface.longDescription,
+    market.metadata.description,
+    market.plugins[0].description,
+  ];
+  for (const d of [claude.description, codex.description]) assert.match(d, /Claude Artifact/);
+  assert.equal(codex.interface.longDescription, codex.description);
+  for (const d of blurbs) assert.equal(d.match(/no JavaScript(?! by default)/), null, d);
+  assert.equal(market.plugins[0].description, claude.description);
+  assert.equal(market.metadata.description, claude.description);
+});

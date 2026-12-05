@@ -1,0 +1,6 @@
+data cost = service,usd; Compute,4200; Storage,1800; Network,900; Tools,600
+chart donut cost title="Spend by service" unit=$ labels
+data many = item,n; a,9; b,8; c,7; d,6; e,5; f,4; g,3; h,2; i,1; j,1
+chart donut many focus=a
+data two = k,a,b; x,1,2; y,3,4
+chart donut two x=k y=b stack mark="x launch" target="2 goal" min=0 max=9 hatch=x

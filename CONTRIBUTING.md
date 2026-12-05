@@ -22,7 +22,7 @@ pnpm install
 pnpm test               # about 130 s; the browser checks launch Chromium if they find one
 pnpm test:unit          # about 65 s; only the files that need no browser (`pnpm test:browser` runs the rest)
 pnpm typecheck && pnpm lint && pnpm format:check && pnpm check:examples
-pnpm test:pack          # packs the three npm packages and runs them from a temp directory
+pnpm test:pack          # packs the npm packages and runs them from a temp directory
 ```
 
 [README.md](README.md) lists the layout and the CLI commands. `lede check --fix` and `lede build` are the fastest way to see a
@@ -68,7 +68,7 @@ reports. Dependabot's own "Bump ..." subjects are exempt from the subject-case r
 
 Merging to `main` releases the next patch version (every commit type does, D54): `changelog.yml` tags it, writes `CHANGELOG.md` and
 a GitHub release, and commits the version into the packages and plugin manifests. The release starts `release.yml`, which tests and
-packs the three npm packages and stages them on npm (D61, D88). A maintainer approves each staged version on npm with 2FA.
+packs the four npm packages and stages them on npm (D61, D88). A maintainer approves each staged version on npm with 2FA.
 Contributors do nothing here.
 
 ## Licences

@@ -1,0 +1,54 @@
+{
+  "name": "@lede-lang/stream",
+  "version": "0.2.15",
+  "description": "Lede (lede-lang): the line format an AI model writes instead of HTML. This package is the browser viewer that shows a page while the model is still writing it, inside a sandboxed frame that runs no script.",
+  "keywords": [
+    "lede",
+    "streaming",
+    "viewer",
+    "browser",
+    "ai",
+    "llm",
+    "ai-agents",
+    "claude",
+    "html-generator"
+  ],
+  "license": "Apache-2.0",
+  "type": "module",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/lede-lang/lede.git",
+    "directory": "packages/stream"
+  },
+  "homepage": "https://ledelang.dev",
+  "author": {
+    "name": "Andrew Chemis",
+    "url": "https://andrewchemis.dev"
+  },
+  "engines": {
+    "node": ">=22.12"
+  },
+  "files": [
+    "dist",
+    "!dist/.tsbuildinfo",
+    "src"
+  ],
+  "exports": "./src/index.ts",
+  "dependencies": {
+    "@lede-lang/core": "workspace:*",
+    "@lede-lang/html": "workspace:*",
+    "elkjs": "^0.11.0"
+  },
+  "publishConfig": {
+    "access": "public",
+    "provenance": true,
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "./browser": "./dist/browser/lede-stream.js"
+    },
+    "types": "./dist/index.d.ts"
+  }
+}

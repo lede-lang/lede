@@ -1,7 +1,8 @@
-// The packed packages work on their own. The three tarballs from scripts/pack.ts are installed by npm into an empty
+// The packed packages work on their own. The four tarballs from scripts/pack.ts are installed by npm into an empty
 // directory outside the workspace, so nothing resolves to a TypeScript source, and are then used the way a user would:
-// the `lede` bin, a plain .mjs import, and a TypeScript consumer type-checked against the shipped .d.ts files.
-// Needs the npm registry (for elkjs and sanitize-html) and takes about 20 seconds, so it runs as `pnpm test:pack`,
+// the `lede` bin, a plain .mjs import, a TypeScript consumer type-checked against the shipped .d.ts files, and the browser
+// bundles (`dist/browser/`) loaded in Chromium over http when one is found, with their sizes held to a budget.
+// Needs the npm registry (for elkjs and sanitize-html) and takes about 25 seconds, so it runs as `pnpm test:pack`,
 // not in `pnpm test`.
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
@@ -10,7 +11,10 @@ import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, before, test } from 'node:test';
+import { chromium, resolveChrome } from '../bench/src/shot.ts';
+import type { BundleManifest } from '../scripts/bundle-browser.ts';
 import { packAll, root, type Packed } from '../scripts/pack.ts';
+import { serveStatic } from './static.ts';
 
 let tmp = '';
 let app = '';
@@ -37,7 +41,7 @@ before(() => {
   app = join(tmp, 'app');
   mkdirSync(app);
   writeFileSync(join(app, 'package.json'), JSON.stringify({ name: 'lede-pack-test', private: true, type: 'module' }));
-  // One install for all three: separately, the html tarball's dependency on @lede-lang/core would go to the registry.
+  // One install for all four: separately, the html tarball's dependency on @lede-lang/core would go to the registry.
   execFileSync('npm', ['install', '--no-audit', '--no-fund', '--ignore-scripts', '--loglevel=error', ...packed.map((p) => p.filename)], {
     cwd: app,
     stdio: ['ignore', 'ignore', 'inherit'],
@@ -51,10 +55,10 @@ after(() => {
 test('every package is packed at one version, with the workspace protocol resolved', () => {
   assert.deepEqual(
     packed.map((p) => p.name),
-    ['@lede-lang/core', '@lede-lang/html', '@lede-lang/cli'],
+    ['@lede-lang/core', '@lede-lang/html', '@lede-lang/stream', '@lede-lang/cli'],
   );
   const versions = new Set(packed.map((p) => p.version));
-  assert.equal(versions.size, 1, 'the three packages are versioned in lockstep (workspace:* becomes an exact pin)');
+  assert.equal(versions.size, 1, 'the four packages are versioned in lockstep (workspace:* becomes an exact pin)');
   for (const p of packed) {
     const text = tarText(p.filename, 'package.json');
     assert.doesNotMatch(text, /workspace:/, p.name);
@@ -72,14 +76,20 @@ test('packed manifests point at dist/, and the tarballs hold the build, the sour
     assert.ok(files.includes('README.md'), `${p.name} ships a README, which is the npm package page`);
     assert.equal(m.license, 'Apache-2.0');
     for (const f of files)
-      assert.match(f, /^(LICENSE|README\.md|package\.json|src\/[\w-]+\.ts|dist\/[\w-]+\.(js|d\.ts)(\.map)?)$/, `${p.name}: ${f}`);
+      assert.match(
+        f,
+        /^(LICENSE|README\.md|package\.json|src\/[\w-]+\.ts|dist\/[\w-]+\.(js|d\.ts)(\.map)?|dist\/browser\/[\w.-]+\.(js|json|txt))$/,
+        `${p.name}: ${f}`,
+      );
     if (p.name === '@lede-lang/cli') {
       assert.deepEqual(m.bin, { lede: './dist/cli.js' });
       assert.deepEqual(m.exports, { './confine': { types: './dist/confine.d.ts', default: './dist/confine.js' } });
       assert.match(tarText(p.filename, 'dist/cli.js'), /^#!\/usr\/bin\/env node\n/);
     } else {
-      assert.deepEqual(m.exports, { '.': { types: './dist/index.d.ts', default: './dist/index.js' } });
+      const main = { '.': { types: './dist/index.d.ts', default: './dist/index.js' } };
+      assert.deepEqual(m.exports, p.name === '@lede-lang/stream' ? { ...main, './browser': './dist/browser/lede-stream.js' } : main);
       assert.equal(m.types, './dist/index.d.ts');
+      assert.ok(files.includes('dist/browser/manifest.json'), `${p.name} ships its browser bundle`);
     }
     assert.deepEqual(m.publishConfig, { access: 'public', provenance: true }, 'pnpm moved the overrides into the manifest');
   }
@@ -224,3 +234,110 @@ export { first, stream };
   const r = run(join(root, 'node_modules/.bin/tsc'), ['-p', '.']);
   assert.equal(r.status, 0, r.stdout + r.stderr);
 });
+
+test('plain Node imports the viewer without a DOM', () => {
+  writeFileSync(
+    join(app, 'viewer.mjs'),
+    `import { LedeStreamView, POLICY } from '@lede-lang/stream';
+console.log(JSON.stringify({ view: typeof LedeStreamView, policy: POLICY.startsWith("default-src 'none'"), url: import.meta.resolve('@lede-lang/stream') }));
+`,
+  );
+  const r = run(process.execPath, ['viewer.mjs']);
+  assert.equal(r.status, 0, r.stderr);
+  const out = JSON.parse(r.stdout) as Record<string, unknown>;
+  assert.equal(out.view, 'function');
+  assert.equal(out.policy, true);
+  assert.match(String(out.url), /\/node_modules\/@lede-lang\/stream\/dist\/index\.js$/);
+});
+
+const browserDir = (pkg: string) => join(app, 'node_modules/@lede-lang', pkg, 'dist/browser');
+const manifestOf = (pkg: string) => JSON.parse(readFileSync(join(browserDir(pkg), 'manifest.json'), 'utf8')) as BundleManifest;
+
+// Each budget is the size measured when the bundle was first built (2026-12) plus 20%, in bytes (internal spec, lede-lang/meta).
+// The entries are counted without the layout engine, which is a chunk of its own; the sanitizer is in the entry, since an
+// `html` fence is drawn synchronously.
+const BUDGET = { core: 124_000, html: 513_000, stream: 503_000, elk: 1_750_000, elkApi: 5_500, worker: 1_913_000 };
+
+test('the browser bundles are within their size budgets, and each manifest names the files beside it', () => {
+  const core = manifestOf('core');
+  const html = manifestOf('html');
+  const stream = manifestOf('stream');
+  const sized: [string, { file: string; bytes: number } | undefined, number][] = [
+    ['lede-core.js', core.entry, BUDGET.core],
+    ['lede-html.js', html.entry, BUDGET.html],
+    ['lede-stream.js', stream.entry, BUDGET.stream],
+    ['the html elk chunk', html.elk, BUDGET.elk],
+    ['the stream elk chunk', stream.elk, BUDGET.elk],
+    ['the stream elk-api chunk', stream.elkApi, BUDGET.elkApi],
+    ['elk-worker.js', stream.worker, BUDGET.worker],
+  ];
+  for (const [name, f, max] of sized) {
+    assert.ok(f, `${name} is in its manifest`);
+    assert.ok(f.bytes <= max, `${name} is ${f.bytes} bytes, over its budget of ${max}`);
+  }
+  assert.deepEqual([core.entry.file, html.entry.file, stream.entry.file], ['lede-core.js', 'lede-html.js', 'lede-stream.js']);
+  assert.equal(core.elk, undefined, 'core holds no layout engine');
+  assert.equal(stream.worker?.file, 'elk-worker.js');
+  for (const [pkg, m] of [
+    ['core', core],
+    ['html', html],
+    ['stream', stream],
+  ] as const)
+    for (const f of [m.entry, m.elk, m.elkApi, m.worker, ...m.chunks])
+      if (f) assert.equal(readFileSync(join(browserDir(pkg), f.file)).length, f.bytes, `${pkg}: ${f.file}`);
+});
+
+// CI's `test` job has no Chromium (its browser checks run in another job), so this skips there; the release workflow sets
+// LEDE_REQUIRE_CHROME, which makes a missing Chromium a failure.
+const chrome = resolveChrome();
+test(
+  'Chromium loads the installed browser bundles over http: core parses, html compiles, the viewer streams a flow diagram in its Worker',
+  { skip: !chrome && !process.env.LEDE_REQUIRE_CHROME ? 'no Chromium found: set CHROME' : false, timeout: 120_000 },
+  async () => {
+    assert.ok(chrome, 'no Chromium found, and LEDE_REQUIRE_CHROME is set: set CHROME');
+    const page = `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>pack</title></head><body><div id="c" style="height:600px"></div>
+<script type="module">
+import { parse } from './node_modules/@lede-lang/core/dist/browser/lede-core.js';
+import { compile } from './node_modules/@lede-lang/html/dist/browser/lede-html.js';
+import { LedeStreamView } from './node_modules/@lede-lang/stream/dist/browser/lede-stream.js';
+const workers = [];
+const Real = window.Worker;
+window.Worker = class extends Real { constructor(url) { super(url); workers.push(String(url)); } };
+const src = '# Hello\\n\\ndiagram f\\nf: a -> b\\n\\nDone.\\n';
+const { html } = await compile(src);
+const view = new LedeStreamView(document.getElementById('c'));
+await view.ready;
+for (let i = 0; i < src.length; i += 5) view.write(src.slice(i, i + 5));
+const end = await view.end();
+const main = view.frame.contentDocument.querySelector('main');
+window.result = {
+  blocks: parse(src).blocks.length, compiled: html.includes('<svg') && !html.includes('<script'),
+  equal: end.equal, drawn: !!main.querySelector('figure.dg-fig svg'), busy: view.frame.hasAttribute('aria-busy'), workers,
+};
+</script></body></html>`;
+    const server = await serveStatic(app, { '/pack.html': page });
+    const browser = await chromium.launch({ executablePath: chrome });
+    try {
+      const tab = await browser.newPage();
+      const errors: string[] = [];
+      tab.on('pageerror', (e) => errors.push(String(e)));
+      await tab.goto(`${server.url}/pack.html`);
+      await tab
+        .waitForFunction('window.result', undefined, { timeout: 30_000 })
+        .catch(() => assert.fail(`the page did not finish: ${errors.join('; ')}`));
+      const r = await tab.evaluate<Record<string, unknown>>('window.result');
+      assert.deepEqual(r, {
+        blocks: 3,
+        compiled: true,
+        equal: true,
+        drawn: true,
+        busy: false,
+        workers: [`${server.url}/node_modules/@lede-lang/stream/dist/browser/elk-worker.js`],
+      });
+      assert.deepEqual(errors, []);
+    } finally {
+      await browser.close();
+      await server.close();
+    }
+  },
+);

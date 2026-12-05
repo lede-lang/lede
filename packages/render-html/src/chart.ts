@@ -1,5 +1,5 @@
 import type { ChartBlock, DataSet } from '@lede-lang/core';
-import { num } from '@lede-lang/core';
+import { DONUT_SLICES, num } from '@lede-lang/core';
 import { esc, fmtNum, inline, maxOf, minOf, plain, textWidth, wrapTo } from './util.ts';
 
 const FONT = 12;
@@ -110,6 +110,7 @@ export interface ChartOpts {
 
 export function renderChart(c: ChartBlock, d: DataSet, uid: string, opts: ChartOpts = {}): string {
   if (c.kind === 'range') return renderRange(c, d, uid, opts);
+  if (c.kind === 'donut') return renderDonut(c, d, uid);
   const { xs, series } = seriesOf(c, d);
   if (xs.length === 0) return `<figure class="viz"><p class="empty">No data in ${esc(d.name)}.</p></figure>`;
   const title = c.title ? `<figcaption>${inline(c.title)}</figcaption>` : '';
@@ -170,7 +171,7 @@ function describe(c: ChartBlock, xs: string[], series: Series[], marks: Mark[]):
     const min = pts.reduce((a, b) => (b[0] < a[0] ? b : a));
     return `${s.name} goes from ${withUnit(first[0], c.unit)} (${xs[first[1]]}) to ${withUnit(last[0], c.unit)} (${xs[last[1]]}); highest ${withUnit(max[0], c.unit)} at ${xs[max[1]]}, lowest ${withUnit(min[0], c.unit)} at ${xs[min[1]]}`;
   });
-  const kind = { line: 'Line', area: 'Area', bar: 'Bar', hbar: 'Horizontal bar', range: 'Range' }[c.kind];
+  const kind = { line: 'Line', area: 'Area', bar: 'Bar', hbar: 'Horizontal bar', range: 'Range', donut: 'Donut' }[c.kind];
   const events = marks.length ? ` Events: ${marks.map((m) => (m.label ? `${m.x}, ${m.label}` : m.x)).join('; ')}.` : '';
   return `${kind} chart, ${xs.length} values of ${c.x}. ${parts.join('. ')}.${events}`;
 }
@@ -1325,3 +1326,211 @@ function rangeSvg(
   return out.join('');
 }
 /* end stream v04-1 */
+
+/* D89: chart donut and the kpi sparkline */
+
+/** The ring's drawing: a 160 unit square, the ring centred, 8 units of room all round. */
+const DN_C = 80;
+const DN_OUT = 72;
+const DN_IN = 44;
+/** The gap between neighbouring slices, in degrees. */
+const DN_GAP = 1.5;
+/** The widest the total may be and still sit in the hole. */
+const DN_HOLE_W = 80;
+
+/**
+ * The share of each value, as a percent to one decimal, summing to exactly 100.0: each is rounded down to a tenth, and the tenths
+ * left over go to the largest remainders, the earlier slice first on a tie. With nothing to share (a total of zero) every share is 0.
+ */
+export function donutShares(values: readonly number[]): number[] {
+  const total = values.reduce((a, v) => a + v, 0);
+  if (!(total > 0)) return values.map(() => 0);
+  const exact = values.map((v) => (v / total) * 1000);
+  const tenths = exact.map(Math.floor);
+  let left = 1000 - tenths.reduce((a, t) => a + t, 0);
+  const byRemainder = exact.map((e, i) => ({ i, r: e - tenths[i] })).toSorted((a, b) => b.r - a.r || a.i - b.i);
+  for (const { i } of byRemainder) {
+    if (left <= 0) break;
+    tenths[i]++;
+    left--;
+  }
+  return tenths.map((t) => t / 10);
+}
+
+/** Where each value's arc starts and ends, in degrees clockwise from 12 o clock: in row order, touching, and 360 in all (none for a total of zero). */
+export function donutArcs(values: readonly number[]): { start: number; end: number }[] {
+  const total = values.reduce((a, v) => a + v, 0);
+  if (!(total > 0)) return values.map(() => ({ start: 0, end: 0 }));
+  let sum = 0;
+  return values.map((v) => {
+    const start = (sum / total) * 360;
+    sum += v;
+    return { start, end: (sum / total) * 360 };
+  });
+}
+
+interface DonutSlice {
+  label: string;
+  value: number;
+  /** The rows of the data set it holds: one, or the folded rows of `Other`. */
+  rows: number[];
+  cls: string;
+}
+
+const f2 = (n: number): string => `${+n.toFixed(2)}`;
+const dnPoint = (r: number, deg: number): string => {
+  const a = (deg * Math.PI) / 180;
+  return `${f2(DN_C + r * Math.sin(a))},${f2(DN_C - r * Math.cos(a))}`;
+};
+
+/** The annular slice from `a0` to `a1` degrees. */
+function dnSector(a0: number, a1: number): string {
+  const large = a1 - a0 > 180 ? 1 : 0;
+  return `M${dnPoint(DN_OUT, a0)}A${DN_OUT},${DN_OUT} 0 ${large} 1 ${dnPoint(DN_OUT, a1)}L${dnPoint(DN_IN, a1)}A${DN_IN},${DN_IN} 0 ${large} 0 ${dnPoint(DN_IN, a0)}Z`;
+}
+
+/** The whole ring as one path of two circles, filled between them (an arc cannot be a full turn). */
+function dnRing(): string {
+  const [o, i] = [DN_OUT, DN_IN];
+  const circle = (r: number, sweep: 0 | 1) =>
+    `M${DN_C + r},${DN_C}A${r},${r} 0 1 ${sweep} ${DN_C - r},${DN_C}A${r},${r} 0 1 ${sweep} ${DN_C + r},${DN_C}Z`;
+  return circle(o, 1) + circle(i, 0);
+}
+
+/** The total as it is written in the hole: the first size from 22px down that holds it, then its compact form, then cut short. */
+function dnTotal(total: number, unit: string | null): { text: string; size: 0 | 1 | 2 | 3 } {
+  const sizes = [22, 18, 15, 12];
+  const wide = (t: string, px: number) => textWidth(t, px) * 1.08;
+  const exact = withUnit(total, unit);
+  const compactFormat = currentFormat;
+  currentFormat = scaleFormat(Math.abs(total));
+  const compact = withUnit(total, unit);
+  currentFormat = compactFormat;
+  for (const t of [exact, compact]) {
+    const k = sizes.findIndex((px) => wide(t, px) <= DN_HOLE_W);
+    if (k >= 0) return { text: t, size: k as 0 | 1 | 2 | 3 };
+  }
+  return { text: truncateTo(compact, DN_HOLE_W, 12), size: 3 };
+}
+
+/**
+ * `chart donut` (D89): one ring of up to eight named slices and an `Other`, the total in the hole, a legend of value and share, and
+ * the data table. A row whose value is empty, negative or not a number is no slice (the parser refuses such a chart; this is for a
+ * set that changed after the line), and every row is in the table. The ring is one drawing, which CSS sets at 160px, or 200px on a phone.
+ */
+function renderDonut(c: ChartBlock, d: DataSet, uid: string): string {
+  if (d.rows.length === 0) return `<figure class="viz"><p class="empty">No data in ${esc(d.name)}.</p></figure>`;
+  const xi = d.columns.indexOf(c.x);
+  const yi = d.columns.indexOf(c.y[0]);
+  const rows = d.rows.map((r) => {
+    const v = num(r[yi]);
+    return { label: r[xi] ?? '', cell: (r[yi] ?? '').trim(), v: v !== null && v >= 0 ? v : null };
+  });
+  const drawn = rows.flatMap((r, i) => (r.v === null ? [] : [i]));
+  const slices: DonutSlice[] = drawn
+    .slice(0, DONUT_SLICES)
+    .map((i, k) => ({ label: rows[i].label, value: rows[i].v!, rows: [i], cls: `c${k + 1}` }));
+  const rest = drawn.slice(DONUT_SLICES);
+  if (rest.length) slices.push({ label: 'Other', value: rest.reduce((a, i) => a + rows[i].v!, 0), rows: rest, cls: 'cm' });
+  // focus="x value" keeps that slice's colour and mutes the others; a value that is no slice (or is folded) mutes nothing.
+  const on = c.focus ? slices.findIndex((s) => s.cls !== 'cm' && s.label === c.focus) : -1;
+  if (on >= 0) for (const [k, s] of slices.entries()) if (k !== on) s.cls = 'cm';
+  const values = slices.map((s) => s.value);
+  const total = values.reduce((a, v) => a + v, 0);
+  const shares = donutShares(values);
+  const arcs = donutArcs(values);
+  currentFormat = fmtNum;
+  const val = (v: number) => withUnit(v, c.unit);
+  const pct = (s: number) => `${s.toFixed(1)}%`;
+  const label = plain(c.title ?? `donut chart of ${c.y[0]}`);
+  const live = slices.map((s, k) => ({ s, k })).filter(({ s }) => s.value > 0);
+  const big = live.length ? live.reduce((a, b) => (b.s.value > a.s.value ? b : a)) : null;
+  const small = live.length ? live.reduce((a, b) => (b.s.value < a.s.value ? b : a)) : null;
+  const named = (x: { s: DonutSlice; k: number }) => `${x.s.label} ${val(x.s.value)} (${pct(shares[x.k])})`;
+  const desc =
+    `Donut chart, ${slices.length} slice${slices.length === 1 ? '' : 's'} of ${c.x}. Total ${val(total)}` +
+    (big && small ? `; largest ${named(big)}; smallest ${named(small)}.` : '.');
+  const titleId = `${uid}d-t`;
+  const descId = `${uid}d-d`;
+  const out: string[] = [
+    `<svg class="chart dn" viewBox="0 0 160 160" width="160" height="160" role="img" aria-labelledby="${titleId} ${descId}"><title id="${titleId}">${esc(label)}</title><desc id="${descId}">${esc(desc)}</desc>`,
+  ];
+  if (!(total > 0)) out.push(`<circle class="dn-track" cx="${DN_C}" cy="${DN_C}" r="${(DN_OUT + DN_IN) / 2}" fill="none"/>`);
+  const whole = live.length === 1;
+  for (const [k, s] of slices.entries()) {
+    if (!(s.value > 0)) continue;
+    const { start, end } = arcs[k];
+    const span = end - start;
+    const tip = `<title>${esc(`${s.label}${s.rows.length > 1 ? `, ${s.rows.length} rows` : ''}: ${val(s.value)}, ${pct(shares[k])}`)}</title>`;
+    if (whole || span >= 359.99) {
+      out.push(`<path class="dn-s ${s.cls}" fill="currentColor" fill-rule="evenodd" d="${dnRing()}">${tip}</path>`);
+      continue;
+    }
+    const shown = Math.max(span - DN_GAP, Math.min(span, 0.6));
+    const mid = (start + end) / 2;
+    out.push(`<path class="dn-s ${s.cls}" fill="currentColor" d="${dnSector(mid - shown / 2, mid + shown / 2)}">${tip}</path>`);
+  }
+  if (c.labels) {
+    for (const [k, s] of slices.entries()) {
+      // Above 8 percent of the total: a smaller slice has no room for its number.
+      if (!(s.value * 100 > 8 * total)) continue;
+      const mid = (arcs[k].start + arcs[k].end) / 2;
+      const [x, y] = dnPoint((DN_OUT + DN_IN) / 2, mid)
+        .split(',')
+        .map(Number);
+      out.push(`<text class="val dn-l" x="${x}" y="${f2(y + 4)}" text-anchor="middle">${pct(shares[k])}</text>`);
+    }
+  }
+  const t = dnTotal(total, c.unit);
+  currentFormat = fmtNum;
+  out.push(
+    `<text class="dn-t${t.size ? ` dn-t${t.size}` : ''}" x="${DN_C}" y="${DN_C + 3}" text-anchor="middle">${esc(t.text)}</text>`,
+    `<text class="dn-k" x="${DN_C}" y="${DN_C + 19}" text-anchor="middle">total</text></svg>`,
+  );
+  const legend = `<div class="dn-lg" aria-hidden="true">${slices
+    .map(
+      (s, k) =>
+        `<div class="dn-r"><i class="${s.cls}"></i><span class="dn-n">${esc(s.label)}</span><span class="dn-v">${esc(val(s.value))}</span><span class="dn-sh">${pct(shares[k])}</span></div>`,
+    )
+    .join('')}</div>`;
+  const shareOf = new Map<number, string>();
+  for (const [k, s] of slices.entries()) for (const i of s.rows) shareOf.set(i, s.rows.length > 1 ? 'in Other' : pct(shares[k]));
+  const head = `<tr><th scope="col">${esc(c.x)}</th><th scope="col" class="n">${esc(c.y[0])}</th><th scope="col" class="n">Share</th></tr>`;
+  const body = rows
+    .map(
+      (r, i) =>
+        `<tr><th scope="row">${esc(r.label)}</th><td class="n">${esc(r.v === null ? r.cell : val(r.v))}</td><td class="n">${esc(shareOf.get(i) ?? '')}</td></tr>`,
+    )
+    .join('');
+  const title = c.title ? `<figcaption>${inline(c.title)}</figcaption>` : '';
+  return `<figure class="viz chart-fig">${title}<div class="donut">${out.join('')}${legend}</div>${dataDetails(head, body)}</figure>`;
+}
+
+/** The most points a sparkline draws: one for each pixel of its width. */
+const SPARK_MAX = 64;
+
+/**
+ * The sparkline of a `kpi` (D89): the column's numbers (a cell that is not one is skipped; the last 64 when there are more), a
+ * 64 by 20 polyline scaled to their range with the last point marked. Empty when fewer than two numbers remain, as when the set was redefined.
+ */
+export function sparkSvg(d: DataSet | undefined, column: string): string {
+  const ci = d ? d.columns.indexOf(column) : -1;
+  if (!d || ci < 0) return '';
+  const pts = d.rows
+    .flatMap((r) => {
+      const v = num(r[ci]);
+      return v === null ? [] : [{ v, cell: (r[ci] ?? '').trim() }];
+    })
+    .slice(-SPARK_MAX);
+  if (pts.length < 2) return '';
+  const lo = minOf(pts.map((p) => p.v));
+  const hi = maxOf(pts.map((p) => p.v));
+  const xy = pts.map((p, i) => {
+    const x = 2 + (60 * i) / (pts.length - 1);
+    const y = hi > lo ? 18 - (16 * (p.v - lo)) / (hi - lo) : 10;
+    return [+x.toFixed(1), +y.toFixed(1)] as const;
+  });
+  const text = esc(`trend of ${column}, ${pts.length} points, ${pts[0].cell} to ${pts[pts.length - 1].cell}`);
+  const [lx, ly] = xy[xy.length - 1];
+  return `<svg class="spark" viewBox="0 0 64 20" width="64" height="20" role="img" aria-label="${text}"><title>${text}</title><polyline class="sp-l" fill="none" points="${xy.map(([x, y]) => `${x},${y}`).join(' ')}"/><circle class="sp-d" cx="${lx}" cy="${ly}" r="2"/></svg>`;
+}

@@ -1,0 +1,31 @@
+@title Order events: queue decision
+@description Choose the queue that carries order events and send the choice back to the agent.
+@meta Owner | Platform team
+@meta Decide by | 2026-12-18
+
+# Which queue carries order events?
+
+Order events peak on sale days. Three queues fit the load. Pick one, say why, and copy the answer back to the agent.
+
+kpi Peak load | 1,800/s | sale days
+kpi Retention needed | 14 days | audit window
+kpi Team on call | 3 | platform
+
+! Recommendation: SQS. It meets the load and the retention with no cluster to run.
+
+data cost = Queue,Monthly cost; SQS,240; Kinesis,610; Kafka,1450
+chart bar cost title="Monthly cost at peak load, $"
+
+table title="The three options" = Queue | Operations | Replay
+: SQS | Managed, nothing to run | Up to 14 days
+: Kinesis | Managed, shards to size | Up to 365 days
+: Kafka | A cluster and a team to run it | As long as the disks hold
+
+## Your decision
+
+choose queue | SQS, Kinesis, Kafka | Which queue should carry order events?
+confirm replay | Replay beyond 14 days is not needed
+ask reason lines=3 | Why this one?
+ask owner | Who signs off?
+
+export prompt
