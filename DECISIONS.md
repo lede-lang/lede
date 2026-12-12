@@ -1377,8 +1377,41 @@ are is a fact about the machine, not the page).
 Collisions: on the base commit (983f505) no tracked `.lede` file holds a kind starting with `aws-`, and such a kind changes only
 under the new flag.
 
-Not done, on purpose, and each wants its own decision: AWS-styled groups (AWS Cloud, Region, VPC and subnets, with their border
-colours and corner icons), which need a kind on `group` and so new grammar; icons in sequence diagrams and in the streaming viewer
-(`@lede-lang/stream` has no command line to read a folder); dark variants of the general icons in the dark theme; a second icon
-set under another prefix, which would make `--icons` take a named set. The probe round for `aws.md` did not run (no API key in
-the session).
+A white square sits under each node icon. The service icons are filled tiles and cover it; the general icons (a user, a client)
+are dark line drawings, and without it they vanish on a dark page. The icon file is drawn as it is.
+
+Not done, on purpose, and each wants its own decision: icons in sequence diagrams and in the streaming viewer
+(`@lede-lang/stream` has no command line to read a folder); a second icon set under another prefix, which would make `--icons`
+take a named set. AWS-styled groups are D92. The probe round for `aws.md` did not run (no API key in the session).
+
+## D92. `kind=` on a group: ten AWS boundary kinds are drawn as AWS draws them, with the corner icon under `--icons`
+The owner asked for the AWS groupings after D91: AWS Cloud, account, Region, Availability Zone, VPC, the two subnets, security
+group, Auto Scaling group and corporate data center, each with its line and, for eight of them, a corner icon. A node says what
+it is with its kind; a group had nowhere to say it, so this is new grammar.
+
+`group [id] "Label" [kind=WORD] member, member …`. `kind=WORD` may stand anywhere among the members, and WORD is one lowercase
+word as a node kind is. A bad value is W `diagram-option` and ignored, as a bad `dir=` is; a group with a kind and no member is
+still E `diagram-syntax`. The AST's group gains `kind`, kept for any word. The renderer knows ten (spec §4.17): for those the
+boundary has square corners and the stroke and dash of AWS's group, taken from a table in the renderer and never from the
+document, written as an inline style on the one rectangle so the stylesheet, and with it every page that names no kind, is the
+bytes it was. `aws-cloud` takes the text color, since AWS's own is near black and would not show on a dark page. An unknown kind
+draws as a plain group with no warning from the parser, so a later renderer may learn more kinds without a grammar change.
+
+Under `--icons` (D91) the command line gives a group of a known kind `icon`, a `data:` URI of the file in the package's group
+icons, and the renderer draws it in the top left corner at 24 units (16 on a phone) with the label beside it. `aws-az` and
+`aws-security-group` have no icon in AWS's set. W `diagram-icon` `{group, kind, reason}` reports an `aws-` kind that is not one
+of the ten (`unknown`) and a folder without the file (`missing`). Without the flag a known kind still gets its line: the colours
+are Lede's code, the pictures are AWS's files.
+
+Rejected: a kind as a bare word before the members, as a node has (a member id and a kind are both bare words, so `group "VPC"
+vpc web` would be ambiguous and every existing group with a first member matching a kind would change); a prefix on the group's
+id (an id is the author's name for the thing); deriving the look from the label (a label is prose); classes in the stylesheet for
+the ten kinds (every rendered page's bytes and hashes would change for a feature most pages never use).
+
+Collisions: on the base commit no tracked `.lede` file holds a group line with `kind=`, and before this such a word was E
+`diagram-syntax` (an id cannot hold `=`), so no page that built changes.
+
+Process: `CONTRIBUTING.md` adds a word only when the model reference still fits and a benchmark round shows models use it.
+The reference is untouched (the option is taught only in `skill/lede/reference/aws.md`, so D55's cap and the published numbers
+stand), and no round ran: the owner asked for the grammar directly and the session had no API key. A round is owed before the
+option moves into the model reference.

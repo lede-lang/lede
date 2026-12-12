@@ -2893,7 +2893,7 @@ export class LedeParser {
       return true;
     }
 
-    // group [id] "Label" a, b, c
+    // group [id] "Label" [kind=word] a, b, c
     if (/^group(\s|$)/.test(s)) {
       const body = s.slice(5).trim();
       let id: string | null = null;
@@ -2908,11 +2908,27 @@ export class LedeParser {
         return false;
       }
       const q = readQuoted(body, i);
-      const members = body
+      const words = body
         .slice(q.end)
         .split(/[\s,]+/)
         .map((x) => x.trim())
         .filter(Boolean);
+      // `kind=word` among the members (D92) names what the boundary is. No id holds `=`, so before D92 such a word was E `diagram-syntax`.
+      const members = words.filter((w) => !w.startsWith('kind='));
+      let kind: string | undefined;
+      for (const w of words) {
+        if (!w.startsWith('kind=')) continue;
+        const value = w.slice(5);
+        if (/^[a-z][\w-]*$/.test(value)) kind = value;
+        else
+          this.diag(
+            'warning',
+            'diagram-option',
+            `ignored kind "${value}" on group "${q.value}": a kind is one lowercase word, such as kind=aws-vpc`,
+            L,
+            col,
+          );
+      }
       if (!members.length) {
         this.diag('error', 'diagram-syntax', `group "${q.value}" has no members`, L, col);
         return false;
@@ -2939,7 +2955,7 @@ export class LedeParser {
       const owner = d.groups.find((g) => members.some((m) => g.members.includes(m) && !d.groups.some((x) => x.id === m)));
       if (owner)
         this.diag('warning', 'diagram-group', `a node is in both "${owner.label}" and "${q.value}"; it is drawn in the first`, L, col);
-      d.groups.push({ id: gid, label: q.value, members });
+      d.groups.push({ id: gid, label: q.value, members, ...(kind === undefined ? {} : { kind }) });
       return true;
     }
 

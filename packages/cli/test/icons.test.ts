@@ -26,6 +26,8 @@ function setup(source: string): { dir: string; icons: string } {
   put('Architecture-Service-Icons_01012026/Arch_Storage/48/Arch_Amazon-Simple-Storage-Service_48.svg', svg('#222222'));
   put('Architecture-Service-Icons_01012026/Arch_Storage/48/Arch_Amazon-EFS_48.svg', 'not a picture');
   put('Resource-Icons_01012026/Res_General-Icons/Res_48_Light/Res_Users_48_Light.svg', svg('#333333'));
+  put('Architecture-Group-Icons_01012026/Virtual-private-cloud-VPC_32.svg', svg('#444444'));
+  put('Architecture-Group-Icons_01012026/Region_32.svg', 'not a picture');
   writeFileSync(join(dir, 'p.lede'), source);
   return { dir, icons };
 }
@@ -35,7 +37,7 @@ interface Diag {
   severity: string;
   line: number;
   message: string;
-  detail?: { node: string; kind: string; reason: string };
+  detail?: { node?: string; group?: string; kind: string; reason: string };
 }
 const checked = (dir: string, ...args: string[]): Diag[] =>
   (JSON.parse(run(['check', 'p.lede', '--json', ...args], dir).stdout) as Record<string, Diag[]>)['p.lede'];
@@ -117,4 +119,46 @@ test('--help documents the flag and the code', () => {
     assert.match(help, new RegExp(`lede ${cmd} [^\\n]*(\\n\\s+[^\\n]*)?\\[--icons DIR\\]`), cmd);
   assert.match(help, /--icons DIR\s+build\/watch\/check: a folder holding your own copy of the AWS Architecture Icons package/);
   assert.match(help, /W diagram-icon/);
+});
+
+const GROUPS = `@title Groups
+diagram net
+net: a "A" svc
+net: b "B" svc
+net: a -> b
+net: group vpc "VPC" kind=aws-vpc a
+net: group az "Zone" kind=aws-az b
+net: group acct "Account" kind=aws-account vpc, az
+net: group reg "Region" kind=aws-region acct
+net: group odd "Odd" kind=aws-moon reg
+net: group team "Team" kind=team odd
+`;
+
+test('--icons gives a group of a known kind its corner icon (D92) and warns for a missing, unreadable or unknown one', () => {
+  const { dir, icons } = setup(GROUPS);
+  const r = run(['build', 'p.lede', '-o', 'p.html', '--icons', icons], dir);
+  assert.equal(r.status, 0, r.stderr);
+  const html = readFileSync(join(dir, 'p.html'), 'utf8');
+  assert.deepEqual([...new Set(images(html))], [uri('#444444')]);
+  const warns = checked(dir, '--icons', icons).filter((d) => d.code === 'diagram-icon');
+  assert.deepEqual(
+    warns.map((d) => d.detail),
+    [
+      { group: 'acct', kind: 'aws-account', reason: 'missing' },
+      { group: 'reg', kind: 'aws-region', reason: 'type' },
+      { group: 'odd', kind: 'aws-moon', reason: 'unknown' },
+    ],
+    'aws-az has no icon in the set and a kind without the prefix is not looked up: neither warns',
+  );
+  for (const d of warns) assert.equal(d.line, 2);
+});
+
+test('without --icons a group kind draws its line and no picture, with no warning', () => {
+  const { dir } = setup(GROUPS);
+  const r = run(['build', 'p.lede', '-o', 'p.html'], dir);
+  assert.equal(r.status, 0, r.stderr);
+  const html = readFileSync(join(dir, 'p.html'), 'utf8');
+  assert.deepEqual(images(html), []);
+  assert.ok(html.includes('stroke:#8C4FFF'));
+  assert.deepEqual(checked(dir), []);
 });

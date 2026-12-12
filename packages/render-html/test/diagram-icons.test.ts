@@ -43,3 +43,46 @@ test('an icon that is not a data: image is not drawn, so the page fetches nothin
     assert.ok(!html.includes('example.com'), icon);
   }
 });
+
+// D92: a group's kind picks AWS's boundary line; `icon` (set by the command line) adds the corner picture.
+const GSRC = (kind: string) => `diagram d dir=LR\nd: a "Function" fn\nd: b "Queue" queue\nd: a -> b\nd: group g "Network" ${kind} a, b\n`;
+const grouped = async (kind: string, icon?: string): Promise<string> => {
+  const doc = parse(GSRC(kind));
+  const group = (doc.blocks.find((b) => b.type === 'diagram') as DiagramBlock).groups[0];
+  if (icon !== undefined) group.icon = icon;
+  return render(doc, { fragment: true });
+};
+const groupRects = (html: string) => [...html.matchAll(/<rect class="grp"([^>]*)>/g)].map((m) => m[1]);
+
+test('a known group kind has square corners and its own line; the label is still drawn', async () => {
+  const html = await grouped('kind=aws-vpc');
+  const rects = groupRects(html);
+  assert.ok(rects.length >= 1);
+  for (const r of rects) {
+    assert.match(r, /rx="0"/);
+    assert.match(r, /style="stroke:#8C4FFF;stroke-dasharray:none"/);
+  }
+  assert.match(await grouped('kind=aws-az'), /style="stroke:#00A4A6;stroke-dasharray:6 4"/);
+  assert.ok(html.includes('Network'));
+  assert.deepEqual(images(html), [], 'no icon without one set');
+});
+
+test('a group with no kind, or one the renderer does not know, is drawn as a group always was', async () => {
+  const plain = await grouped('');
+  for (const r of groupRects(plain)) assert.ok(r.includes('rx="8"') && !r.includes('style='));
+  assert.equal(await grouped('kind=team'), plain);
+  assert.equal(await grouped('kind=team', ICON), plain, 'an icon on an unknown kind is not drawn');
+});
+
+test('a known kind with a data: icon draws it in the corner, square and unturned; any other icon value is not drawn', async () => {
+  const html = await grouped('kind=aws-vpc', ICON);
+  const drawn = images(html);
+  assert.ok(drawn.length >= 1);
+  for (const attrs of drawn) {
+    assert.match(attrs, /width="(24|16)" height="\1"/);
+    assert.ok(attrs.includes(`href="${ICON}"`));
+    assert.ok(!attrs.includes('transform'));
+  }
+  const bare = await grouped('kind=aws-vpc');
+  for (const icon of ['https://example.com/a.svg', 'a.svg', 'javascript:alert(1)']) assert.equal(await grouped('kind=aws-vpc', icon), bare);
+});

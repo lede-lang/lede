@@ -1,0 +1,9 @@
+diagram net dir=TB
+net: web "Web" svc
+net: db "Database" db
+net: lb "Load balancer" aws-elb
+net: lb -> web -> db
+net: group pub "Public subnet" kind=aws-public-subnet lb
+net: group priv "Private subnet" web, db kind=aws-private-subnet
+net: group vpc "VPC" kind=aws-vpc, pub, priv
+net: group "Team boundary" kind=team vpc

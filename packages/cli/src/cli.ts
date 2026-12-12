@@ -79,7 +79,8 @@ options:
   --link-images   build/watch/check: leave local image paths as written (no inlining, no image-inline warnings)
   --icons DIR     build/watch/check: a folder holding your own copy of the AWS Architecture Icons package. A flow diagram node whose
                   kind is aws-NAME (aws-lambda, aws-s3) shows that icon, inlined as a data: URI, in place of its kind tag. A name
-                  with no icon keeps the tag, with W diagram-icon. Lede ships no icons: download the package from AWS
+                  with no icon keeps the tag, with W diagram-icon. A group with kind=aws-vpc (or another AWS boundary kind) shows
+                  that boundary's corner icon. Lede ships no icons: download the package from AWS
   --theme FILE    build/watch/check: brand tokens, a JSON file (at most 64 KiB) of hex colours: {"accent", "light": {...}, "dark": {...},
                   "series"}. Its palette and chart colours replace the house ones in both themes, and the page's own @accent is ignored
                   (W theme-override). Every colour that is text must read on its surfaces, 7:1 for fg and 4.5:1 for the other text tokens

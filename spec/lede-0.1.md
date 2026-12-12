@@ -113,7 +113,8 @@ OPT-ID       = ( letter | digit ) , { letter | digit | "_" | "-" } ;
 verdict      = "chosen" | "picked" | "selected" | "rejected" ;                (* the verdict cell; any case *)
 
 diagram-stmt = group-stmt | note-stmt | edge-stmt | node-stmt ;
-group-stmt   = "group" , [ WS , NODE-ID ] , WS , quoted-string , WS , member , { ( "," | WS ) , member } ;
+group-stmt   = "group" , [ WS , NODE-ID ] , WS , quoted-string , WS , group-item , { ( "," | WS ) , group-item } ;
+group-item   = member | "kind=" , KIND ;   (* at least one member; KIND is a node kind's word, [a-z][\w-]* *)
 note-stmt    = "note" , WS , NODE-ID , { "," , NODE-ID } , ":" , REST ;
 edge-stmt    = targets , { arrow , targets } , [ ":" , REST ] , [ WS , "|" , WS , tone ] ;   (* recognised by containing an arrow; 4.17 *)
 tone         = "good" | "bad" | "warn" | "info" | "neutral" ;
@@ -438,6 +439,15 @@ other blocks. A diagram renders where it is declared.
   a member nests inside. A node belongs to the first group that lists it (W `diagram-group`).
   An id that was only *used* in an edge may later be declared as a group; that edge then
   attaches to the group's boundary. Group cycles: E `diagram-group-cycle`.
+  `kind=WORD` anywhere after the label says what the boundary is (D92): `group vpc "VPC" kind=aws-vpc web, db`. WORD is
+  one lowercase word as a node kind is (`[a-z][\w-]*`); anything else is ignored with W `diagram-option`, and a group still
+  needs a member. Ten kinds are drawn as AWS draws that boundary, with square corners and its line: `aws-cloud` (solid, the
+  text color), `aws-account` (solid, #E7157B), `aws-region` (dotted, #00A4A6), `aws-az` (dashed, #00A4A6), `aws-vpc` (solid,
+  #8C4FFF), `aws-public-subnet` (solid, #7AA116), `aws-private-subnet` (solid, #00A4A6), `aws-security-group` (solid,
+  #DD344C), `aws-auto-scaling-group` (dashed, #ED7100) and `aws-data-center` (solid, #7D8998). The line carries no meaning
+  the label does not: the label is always drawn, and the phone list and the text alternative name the group by it. Any
+  other kind is kept in the AST and drawn as a group always was. With `--icons` (§9) eight of the ten also take AWS's
+  corner icon.
 - E `undeclared-diagram` (a `name: … -> …` line before `diagram name`), `diagram-name`,
   `diagram-redeclared`, `diagram-syntax`. W `diagram-empty`, `diagram-option`, `edge-tone` `{value, allowed}`.
 
@@ -1112,7 +1122,15 @@ and the light general icons (`Res_Users_48_Light.svg` is `users`). Fifteen short
 (`api-gateway`) and `r53` (`route-53`). When two files give the same name, the first in path order is used. A document names an icon
 and never a path, so it reads no file outside those two sets. A node whose name matches no file, or whose file is not an SVG file of
 at most 64 KiB, keeps its kind tag and gets W `diagram-icon` at its diagram's line, with `detail {node, kind, reason}`: `reason` is
-`unknown` or `type`. `check` reports the same warnings and encodes nothing. Without `--icons` an `aws-` kind is a kind tag like any
+`unknown` or `type`. Under the icon the renderer draws a white square of the same size, so a line-drawn icon stays readable on a dark
+page; the icon itself is not changed. A group whose kind (§4.17, D92) is `aws-cloud`, `aws-account`, `aws-region`, `aws-vpc`,
+`aws-public-subnet`, `aws-private-subnet`, `aws-auto-scaling-group` or `aws-data-center` takes that boundary's icon from the package's
+group icons (`AWS-Cloud-logo_32.svg`, `AWS-Account_32.svg`, `Region_32.svg`, `Virtual-private-cloud-VPC_32.svg`, `Public-subnet_32.svg`,
+`Private-subnet_32.svg`, `Auto-Scaling-group_32.svg`, `Corporate-data-center_32.svg`): the group's `icon` is set the same way, and the
+renderer draws it in the group's top left corner, 24 units square (16 in a phone drawing), with the label beside it. `aws-az` and
+`aws-security-group` have no icon in AWS's set and get none, with no warning. A group with any other `aws-` kind, or whose file is
+absent or unreadable, gets W `diagram-icon` with `detail {group, kind, reason}`: `reason` is `unknown` (not one of the ten kinds),
+`missing` (the folder has no such file) or `type`. `check` reports the same warnings and encodes nothing. Without `--icons` an `aws-` kind is a kind tag like any
 other, with no warning, and the page is the bytes it was before this flag. Sequence diagrams take no icon. The page policy is
 unchanged (`img-src` already allows `data:`), and a page holds one copy of an icon for each drawing of a node that shows it.
 
@@ -1164,7 +1182,7 @@ step, rule}` (`rule` is `order`, `step`, `range`, `grid`, `grid-max` or `count`)
 the surface (`bg`, `surface` or `accent-tint`). So does `external` (above) `{kind, text}`. So does `status-value` (§4.3) `{word, tone, allowed}`: the entry as written, with `allowed`
 the five tones. So does `note-kind` (§4.7) `{word, use}`. So does `meta-url` (§4.3) `{key, value, kind}`: `key` is `image` or `canonical`,
 `value` the text as written and `kind` one of `relative`, `data`, `scheme` or `invalid`. So does `artifact-image` `{src, kind}`: `src` is the image path as written and `kind` is
-`local`. So does `image-inline` `{src, reason}`: `src` is the path as written and `reason` is `size`, `page-size`, `type`, `missing` or `outside`. So does `diagram-icon` `{node, kind, reason}`: the node's id, its kind as written and `unknown` or `type`. The brand-token codes carry it too:
+`local`. So does `image-inline` `{src, reason}`: `src` is the path as written and `reason` is `size`, `page-size`, `type`, `missing` or `outside`. So does `diagram-icon` `{node, kind, reason}`: the node's id, its kind as written and `unknown` or `type`; for a group it is `{group, kind, reason}`, with the group's id and `unknown`, `missing` or `type`. The brand-token codes carry it too:
 `theme-value` `{key, value}`, `theme-key` `{key}` (`fonts` also has `reason`), `theme-adjusted` `{token, theme, from, to, ratio, required, against}`, `theme-surface`
 `{token, theme, required, against}` and `theme-override` `{key}`. So does `heading-skip` (§4.4) `{from, to}`: the level of the heading before and of this one, as written (`--fix` leaves it). So does the error
 form of `data-redefined` (§4.11) `{name, columns, redefined}`; the warning of the same code has none. The tab codes (§4.21) carry it:
@@ -1410,6 +1428,8 @@ chart-opt    = … | "labels=end" | "labels=all" | "hatch=" ( x-value | quoted-s
 table-opt    = … | "target=" col ;
 kpi          = "kpi" , WS , label , "|" , value , { "|" , field } ;   (* a field exactly "bar" after the value is the bar flag; "spark=" ID "." column is the sparkline (§4.15) *)
 diagram-stmt = "legend" | group-stmt | note-stmt | edge-stmt | node-stmt ;   (* "legend" alone *)
+group-stmt   = "group" , [ WS , NODE-ID ] , WS , quoted-string , WS , group-item , { ( "," | WS ) , group-item } ;
+group-item   = member | "kind=" , KIND ;   (* D92 *)
 ```
 
 The keywords are now `data chart table kpi diagram image grid cards step`, all lowercase at the start

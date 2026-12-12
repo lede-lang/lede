@@ -216,6 +216,10 @@ export interface DiagramGroup {
   id: string;
   label: string;
   members: string[];
+  /** `kind=WORD` on the group line (D92): what the boundary stands for, such as `aws-vpc`. Omitted when the line has none. */
+  kind?: string;
+  /** A data: URI of the icon drawn in the group's corner. Never parsed: the command line sets it from a local icon folder (`--icons`). */
+  icon?: string;
 }
 export interface DiagramNote {
   over: string[];

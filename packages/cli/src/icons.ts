@@ -29,6 +29,22 @@ const ALIASES: Record<string, string> = {
 };
 
 /**
+ * The group kinds AWS draws a corner icon for (D92), to the name of the file in the package's group icons. `aws-az` and
+ * `aws-security-group` have a line of their own and no icon, so they are not here and get no warning.
+ */
+const GROUP_ICONS: Record<string, string> = {
+  'aws-cloud': 'AWS-Cloud-logo_32',
+  'aws-account': 'AWS-Account_32',
+  'aws-region': 'Region_32',
+  'aws-vpc': 'Virtual-private-cloud-VPC_32',
+  'aws-public-subnet': 'Public-subnet_32',
+  'aws-private-subnet': 'Private-subnet_32',
+  'aws-auto-scaling-group': 'Auto-Scaling-group_32',
+  'aws-data-center': 'Corporate-data-center_32',
+};
+const NO_GROUP_ICON = new Set(['aws-az', 'aws-security-group']);
+
+/**
  * The word a kind names an icon file by, or null for a file that is not one of the two sets read: the 48-unit service icons
  * (`Arch_Amazon-Simple-Storage-Service_48.svg` is `simple-storage-service`) and the light general icons (`Res_Users_48_Light.svg` is `users`).
  */
@@ -44,6 +60,9 @@ function indexOf(dir: string): Map<string, string> {
     if (!f.endsWith('.svg') || f.includes('__MACOSX')) continue;
     const s = slug(f);
     if (s && !out.has(s)) out.set(s, join(dir, f));
+    // A group icon is looked up by its file name, which no service or general slug can equal (it ends in `_32`).
+    const name = basename(f, '.svg');
+    if (name.endsWith('_32') && !out.has(name)) out.set(name, join(dir, f));
   }
   return out;
 }
@@ -58,7 +77,7 @@ function read(file: string, encode: boolean): string | null {
 }
 
 /**
- * Gives every flow-diagram node whose kind is `aws-NAME` the icon of that name, as a data: URI read from `dir`: the reader's own
+ * Gives every flow-diagram node whose kind is `aws-NAME`, and every group whose kind has a corner icon, that icon as a data: URI read from `dir`: the reader's own
  * download of the AWS Architecture Icons package. Lede ships no icon. The document names an icon and never a path, so it can read
  * nothing outside the icon set. A kind with no icon keeps its tag and gets W `diagram-icon`.
  */
@@ -77,7 +96,7 @@ export function attachIcons(doc: LedeDocument, dir: string, encode = true): Diag
         n.icon = uri;
         continue;
       }
-      const near = file ? [] : [...index.keys()].filter((k) => k.includes(name)).slice(0, 4);
+      const near = file ? [] : [...index.keys()].filter((k) => !k.endsWith('_32') && k.includes(name)).slice(0, 4);
       const hint = near.length ? ` (did you mean ${near.map((k) => PREFIX + k).join(', ')}?)` : '';
       out.push({
         severity: 'warning',
@@ -88,6 +107,27 @@ export function attachIcons(doc: LedeDocument, dir: string, encode = true): Diag
         line: b.line,
         col: 1,
         detail: { node: n.id, kind: n.kind, reason: file ? 'type' : 'unknown' },
+      });
+    }
+    for (const g of b.groups) {
+      if (!g.kind?.startsWith(PREFIX) || NO_GROUP_ICON.has(g.kind)) continue;
+      index ??= indexOf(dir);
+      const file = index.get(GROUP_ICONS[g.kind] ?? '');
+      const uri = file ? read(file, encode) : null;
+      if (uri) {
+        g.icon = uri;
+        continue;
+      }
+      const known = g.kind in GROUP_ICONS;
+      out.push({
+        severity: 'warning',
+        code: 'diagram-icon',
+        message: known
+          ? `${b.name}: the --icons folder has no group icon for ${g.kind}; group "${g.label}" is drawn without one`
+          : `${b.name}: ${g.kind} is not a group kind (${[...Object.keys(GROUP_ICONS), ...NO_GROUP_ICON].join(', ')}); group "${g.label}" is drawn as a plain group`,
+        line: b.line,
+        col: 1,
+        detail: { group: g.id, kind: g.kind, reason: known ? (file ? 'type' : 'missing') : 'unknown' },
       });
     }
   });
