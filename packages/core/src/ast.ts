@@ -196,6 +196,8 @@ export interface DiagramNode {
   kind: string | null;
   sub: string | null;
   focus: boolean;
+  /** A data: URI of the icon drawn in place of the kind tag. Never parsed: the command line sets it from a local icon folder (`--icons`). */
+  icon?: string;
 }
 export type EdgeStyle = 'solid' | 'dashed' | 'blocked';
 /** The status tones an edge or a sequence message may take (D80): `a -> b : allow | good`. */
@@ -214,6 +216,10 @@ export interface DiagramGroup {
   id: string;
   label: string;
   members: string[];
+  /** `kind=WORD` on the group line (D92): what the boundary stands for, such as `aws-vpc`. Omitted when the line has none. */
+  kind?: string;
+  /** A data: URI of the icon drawn in the group's corner. Never parsed: the command line sets it from a local icon folder (`--icons`). */
+  icon?: string;
 }
 export interface DiagramNote {
   over: string[];

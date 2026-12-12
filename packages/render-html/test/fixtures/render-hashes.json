@@ -864,6 +864,11 @@
     "fragment": "770c9a3c02cce0d0207349c6814c7b411de4f44e97256e8dda542f1ef49d0a3b",
     "artifact": "9492eda839e81b966a800efb498853aaec3aca65f01837b461a19989fba86fa5"
   },
+  "conformance/cases/56-group-kind.lede": {
+    "ordinary": "b6f72710754e21d94b720e69061766c1bccb2ef9de02aca310a925a6497ea43c",
+    "fragment": "568d364e6d2849b42aa89d1c5a2fddd47294fff487983383e4953ca3499225ad",
+    "artifact": "bc828a6f6d56a068de6badcd348b95f696372f8170a12f63c9f63e914872ec54"
+  },
   "conformance/cases/donut.lede": {
     "ordinary": "980ae53eacb33382319a0ad8046d1193ac66c1eaa8a4a9473d1b683bff951699",
     "fragment": "3f32fe6e85813ea70b6ea4418c021d65832d10f7e350e26b6e05f4951fa24266",
@@ -1254,6 +1259,11 @@
     "ordinary": "d0bc655fcce5b4b286959c291077a09fdce85f6cc636626b464294ae39d7b71a",
     "fragment": "d2de655ec55a32fcd809631407dc0608aeea812faa6055be19547a69d46e006a",
     "artifact": "dcb6f442f73b45bd351e2cc49fabb306220bf222c50cde7f1d5faef2e5e7abf7"
+  },
+  "conformance/errors/e66-group-kind.lede": {
+    "ordinary": "3feac1d3a89dd5ec957716e1a6f4ab1dd05ddc5603e8a8af992f7c07e4d8eb8a",
+    "fragment": "132971cee304899cc58ae2b73c472f443b39a530937edcee52f718ad83c10a64",
+    "artifact": "9c91ba478da558fbd9de055fec339fc7ceb9fbc9093b24ad30e75fbbf08bc02a"
   },
   "conformance/errors/tab-parts/a.lede": {
     "ordinary": "04e6379b2534c96483f1c9c80b5c8238ec7466115c716500a3a53f7abe9ba859",

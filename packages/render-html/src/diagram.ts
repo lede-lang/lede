@@ -1,4 +1,4 @@
-import type { DiagramBlock, DiagramEdge, DiagramNode, EdgeTone } from '@lede-lang/core';
+import type { DiagramBlock, DiagramEdge, DiagramGroup, DiagramNode, EdgeTone } from '@lede-lang/core';
 import { layout } from './elk.ts';
 import { edgeLabelW, esc, inline, maxOf, plain, snap4, textWidth, wrapTo } from './util.ts';
 
@@ -80,6 +80,7 @@ const TIERS: Metrics[] = [
 ];
 const DESK_TIERS: Metrics[] = [DESK, { ...DESK, nameMax: 120, elMax: 76, nodeNode: 24, edgeNode: 16 }];
 const metrics = (compact: boolean, tier = 0): Metrics => (compact ? TIERS[tier] : DESK_TIERS[tier]);
+const ICON = 32; // an icon node's picture, in units
 const EL_LINE = 14; // extra height per wrapped edge label line (and group label line)
 
 /** A group's label as written, wrapped to the tier's group label width (measured in the sans it is drawn in, with sansLabelW's margin). */
@@ -151,7 +152,7 @@ export interface Box {
 export interface Placed {
   nodes: (Box & { node: DiagramNode; lines?: string[]; subs?: string[] })[];
   /** `lines` is a phone tier's group label wrapped onto two lines or more (absent: one line). */
-  groups: (Box & { id: string; label: string; depth: number; lines?: string[] })[];
+  groups: (Box & { id: string; label: string; depth: number; lines?: string[]; lead?: number })[];
   /** `label.lines` is the label wrapped for drawing (absent: one line, `text`). */
   edges: { edge: DiagramEdge; points: P[]; label: (Box & { text: string; lines?: string[] }) | null }[];
   width: number;
@@ -161,6 +162,28 @@ export interface Placed {
 // ---- decision diamonds (stream-b) ----------------------------------------------------------
 const LINE = 16; // decision label line height
 
+/** A node draws its icon only when it is a data: image, so a document object built by hand cannot make the page fetch one (D91). */
+/**
+ * How the boundary of a group of a known kind is drawn (D92): the line AWS's architecture diagrams give that boundary. The colours
+ * are AWS's and stay the same in both themes; AWS Cloud takes the text colour, since its own near-black would vanish on a dark page.
+ * `dash` is a stroke-dasharray, or `none` for a solid line. A kind not listed is drawn as a group always was.
+ */
+const GROUP_KINDS: Record<string, { stroke: string; dash: string }> = {
+  'aws-cloud': { stroke: 'var(--fg)', dash: 'none' },
+  'aws-account': { stroke: '#E7157B', dash: 'none' },
+  'aws-region': { stroke: '#00A4A6', dash: '3 3' },
+  'aws-az': { stroke: '#00A4A6', dash: '6 4' },
+  'aws-vpc': { stroke: '#8C4FFF', dash: 'none' },
+  'aws-public-subnet': { stroke: '#7AA116', dash: 'none' },
+  'aws-private-subnet': { stroke: '#00A4A6', dash: 'none' },
+  'aws-security-group': { stroke: '#DD344C', dash: 'none' },
+  'aws-auto-scaling-group': { stroke: '#ED7100', dash: '6 4' },
+  'aws-data-center': { stroke: '#7D8998', dash: 'none' },
+};
+/** The side of a group's corner icon, in units, and the room it takes from the label beside it: 0 when the group has no icon to draw. */
+const groupIcon = (g: DiagramGroup | undefined, compact: boolean): number =>
+  g?.icon?.startsWith('data:image/') && g.kind !== undefined && g.kind in GROUP_KINDS ? (compact ? 16 : 24) : 0;
+const hasIcon = (n: DiagramNode): boolean => !!n.icon?.startsWith('data:image/') && !isDecision(n);
 export const isDecision = (n: DiagramNode): boolean => n.kind === 'decision' || n.kind === 'choice';
 
 /** Text (sublabels and edge labels in mono, group labels in bold sans) wrapped to `max` units on at most three lines; Infinity keeps one line. */
@@ -377,9 +400,9 @@ function nodeSize(n: DiagramNode, compact = false, tier = 0): { w: number; h: nu
   const { lines, subs } = nodeText(n, compact, tier);
   const nameW = Math.max(...lines.map((l) => textWidth(l, NAME, { bold: true })));
   const subW = Math.max(0, ...subs.map((s) => textWidth(s, m.SUB, { mono: true })));
-  const tagW = n.kind ? textWidth(n.kind.toUpperCase(), m.TAG, { mono: true }) + 12 : 0;
+  const tagW = n.kind && !hasIcon(n) ? textWidth(n.kind.toUpperCase(), m.TAG, { mono: true }) + 12 : 0;
   const w = snap4(Math.max(compact ? 84 : 96, nameW + (compact ? 24 : 32), subW + (compact ? 24 : 32), tagW + 24));
-  const h = 28 + (lines.length - 1) * LINE + (n.kind ? m.tagH + 3 : 0) + subs.length * m.subH;
+  const h = 28 + (lines.length - 1) * LINE + (hasIcon(n) ? ICON + 4 : n.kind ? m.tagH + 3 : 0) + subs.length * m.subH;
   return { w, h: snap4(Math.max(40, h)) };
 }
 
@@ -644,7 +667,7 @@ async function layoutOnce(d: DiagramBlock, compact: boolean, prior?: Placed, tie
   for (const g of d.groups) {
     const en = elkNodes.get(g.id)!;
     en.layoutOptions!['elk.nodeSize.minimum'] =
-      `(${snap4(Math.max(...groupLines(g.label, m).map((l) => glabelW(l, compact))) + (compact ? 24 : 40))}, 40)`;
+      `(${snap4(Math.max(...groupLines(g.label, m).map((l) => glabelW(l, compact))) + (compact ? 24 : 40) + groupIcon(g, compact))}, 40)`;
     en.layoutOptions!['elk.nodeSize.constraints'] = 'MINIMUM_SIZE';
     if (en.children!.length === 0) en.width = 96;
   }
@@ -706,8 +729,17 @@ async function layoutOnce(d: DiagramBlock, compact: boolean, prior?: Placed, tie
       const box = { x: Math.round(x), y: Math.round(y), w: Math.round(c.width ?? 0), h: Math.round(c.height ?? 0) };
       const g = groupById.get(c.id);
       const gl = g && groupLines(g.label, m);
-      if (g) placed.groups.push({ ...box, id: g.id, label: g.label, depth, ...(gl!.length > 1 ? { lines: gl! } : {}) });
-      else {
+      if (g) {
+        const lead = groupIcon(g, compact);
+        placed.groups.push({
+          ...box,
+          id: g.id,
+          label: g.label,
+          depth,
+          ...(gl!.length > 1 ? { lines: gl! } : {}),
+          ...(lead ? { lead } : {}),
+        });
+      } else {
         const node = nodeById.get(c.id)!;
         placed.nodes.push({ ...box, node, ...nodeText(node, compact, tier) });
       }
@@ -833,7 +865,7 @@ function hugGroups(d: DiagramBlock, p: Placed): void {
       }
       if (e.label) take({ ...e.label, x: e.label.x + 6, w: e.label.w - 12 }); // the text, not its 6-unit mask margins
     }
-    const minW = Math.max(...(g.lines ?? [g.label]).map((l) => glabelW(l, true))) + 24;
+    const minW = Math.max(...(g.lines ?? [g.label]).map((l) => glabelW(l, true))) + 24 + (g.lead ?? 0);
     const x0 = Math.max(g.x, Math.floor(Math.min(...xs) - 8));
     const y0 = Math.max(g.y, Math.floor(Math.min(...ys) - 22 - ((g.lines?.length ?? 1) - 1) * EL_LINE));
     g.w = Math.min(g.x + g.w - x0, Math.ceil(Math.max(Math.max(...xs) + 8 - x0, minW)));
@@ -875,7 +907,7 @@ function fitGroupLabels(d: DiagramBlock, p: Placed): void {
   const byId = new Map(p.groups.map((g) => [g.id, g]));
   let moved = false;
   for (const g of [...p.groups].toSorted((a, b) => b.depth - a.depth)) {
-    const need = Math.ceil(Math.max(...(g.lines ?? [g.label]).map((l) => glabelW(l, true))) + 16);
+    const need = Math.ceil(Math.max(...(g.lines ?? [g.label]).map((l) => glabelW(l, true))) + 16 + (g.lead ?? 0));
     if (g.w >= need) continue;
     const extra = need - g.w;
     const others = all.filter((b) => b !== g && !under(idOf(b), g.id) && !under(g.id, idOf(b)));
@@ -1065,7 +1097,14 @@ function nodeSvgAt(b: Box & { node: DiagramNode; lines?: string[]; subs?: string
   const cls = ['node', n.focus ? 'focus' : '', n.kind ? kindClass(n.kind) : ''].filter(Boolean).join(' ');
   const parts = [`<g class="${esc(cls)}">`, `<rect class="box" x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}" rx="6"/>`];
   let y = b.y + 12;
-  if (n.kind) {
+  if (hasIcon(n)) {
+    // The official icon, unmodified and scaled uniformly, above the name; it stands in for the kind tag.
+    // A white tile goes under it: a service icon covers the tile, and a line-drawn icon (a user, a client) stays readable on a dark page.
+    const ix = b.x + b.w / 2 - ICON / 2;
+    parts.push(`<rect x="${ix}" y="${b.y + 8}" width="${ICON}" height="${ICON}" fill="#fff"/>`);
+    parts.push(`<image x="${ix}" y="${b.y + 8}" width="${ICON}" height="${ICON}" href="${esc(n.icon ?? '')}"/>`);
+    y = b.y + 8 + ICON;
+  } else if (n.kind) {
     const tw = textWidth(n.kind.toUpperCase(), m.TAG, { mono: true }) + 8;
     parts.push(`<rect class="tag" x="${b.x + 8}" y="${b.y + 8}" width="${tw.toFixed(0)}" height="${m.tagH}" rx="2"/>`);
     parts.push(`<text class="tagt" x="${b.x + 12}" y="${b.y + 4.5 + m.tagH}">${esc(n.kind.toUpperCase())}</text>`);
@@ -1447,8 +1486,12 @@ function drawPlaced(d: DiagramBlock, p: Placed, uid: string, compact: boolean): 
   const label = plain(d.title ?? `${d.name} diagram`);
   out.push(svgOpen(uid, W, H, label, describeFlow(d)));
   out.push(markers(uid, d.edges));
+  const written = new Map(d.groups.map((g) => [g.id, g]));
   for (const g of [...p.groups].toSorted((a, b) => a.depth - b.depth)) {
-    out.push(`<rect class="grp" x="${g.x.toFixed(1)}" y="${g.y.toFixed(1)}" width="${g.w.toFixed(1)}" height="${g.h.toFixed(1)}" rx="8"/>`);
+    const look = GROUP_KINDS[written.get(g.id)?.kind ?? ''];
+    // A known kind has square corners and its own line; the values come from the table above, never from the document.
+    const own = look ? ` rx="0" style="stroke:${look.stroke};stroke-dasharray:${look.dash}"` : ' rx="8"';
+    out.push(`<rect class="grp" x="${g.x.toFixed(1)}" y="${g.y.toFixed(1)}" width="${g.w.toFixed(1)}" height="${g.h.toFixed(1)}"${own}/>`);
   }
   // Edges before nodes so lines sit behind boxes; labels last so their masks cover nothing but lines.
   for (const e of p.edges) {
@@ -1490,7 +1533,14 @@ function drawPlaced(d: DiagramBlock, p: Placed, uid: string, compact: boolean): 
           .filter((c) => c !== g && c.x >= g.x && c.y >= g.y && c.x + c.w <= g.x + g.w && c.y + c.h <= g.y + g.h)
           .map((c) => c.y - g.y),
       ) - extra;
-    const [mx, my, mh, tx, ty] = compact ? [4, 3, Math.max(8, Math.min(16, band - 4)), 8, 15] : [8, 10, 14, 12, 20];
+    const [mx0, my, mh, tx0, ty] = compact ? [4, 3, Math.max(8, Math.min(16, band - 4)), 8, 15] : [8, 10, 14, 12, 20];
+    // A corner icon sits flush in the top left corner, unmodified, and the label starts beside it.
+    const lead = g.lead ?? 0;
+    const [mx, tx] = lead ? [lead + (compact ? 2 : 4), lead + (compact ? 6 : 8)] : [mx0, tx0];
+    if (lead)
+      out.push(
+        `<image x="${g.x.toFixed(1)}" y="${g.y.toFixed(1)}" width="${lead}" height="${lead}" href="${esc(written.get(g.id)?.icon ?? '')}"/>`,
+      );
     out.push(
       `<rect class="lmask" x="${(g.x + mx).toFixed(1)}" y="${(g.y + my).toFixed(1)}" width="${w.toFixed(1)}" height="${mh + extra}" rx="2"/>`,
     );

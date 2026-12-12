@@ -1,0 +1,6 @@
+diagram net
+net: a "A"
+net: b "B"
+net: a -> b
+net: group g "Bad kind" kind=AWS-VPC a
+net: group h "No members" kind=aws-vpc
