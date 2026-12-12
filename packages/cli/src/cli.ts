@@ -37,14 +37,15 @@ import {
   type ThemeTokens,
 } from '@lede-lang/core';
 import { confine, unreadable } from './confine.ts';
+import { attachIcons } from './icons.ts';
 import { DEFAULT_IMAGE_MAX, inlineImages } from './images.ts';
 
 const USAGE = `usage:
   lede build <file.lede> [-o out.html] [--force] [--unsafe-html] [--allow-remote] [--artifact] [--shell] [--image-max=SIZE] [--link-images]
-                         [--theme tokens.json [--theme-strict]]
-  lede watch <file.lede> [-o out.html] [--image-max=SIZE] [--link-images] [--theme tokens.json [--theme-strict]]
+                         [--theme tokens.json [--theme-strict]] [--icons DIR]
+  lede watch <file.lede> [-o out.html] [--image-max=SIZE] [--link-images] [--theme tokens.json [--theme-strict]] [--icons DIR]
   lede check <file.lede>... [--json] [--fix [--dry-run]] [--artifact] [--image-max=SIZE] [--link-images] [--external [--allow=HOST,...]]
-                         [--theme tokens.json [--theme-strict]]
+                         [--theme tokens.json [--theme-strict]] [--icons DIR]
   lede ast   <file.lede>
   lede help
   lede version`;
@@ -76,6 +77,9 @@ options:
                   images may total eight times that. An image over a limit, missing, outside the document's directory or not a PNG,
                   JPEG, GIF, WebP, AVIF or SVG file keeps its path, with W image-inline. Remote images are never fetched
   --link-images   build/watch/check: leave local image paths as written (no inlining, no image-inline warnings)
+  --icons DIR     build/watch/check: a folder holding your own copy of the AWS Architecture Icons package. A flow diagram node whose
+                  kind is aws-NAME (aws-lambda, aws-s3) shows that icon, inlined as a data: URI, in place of its kind tag. A name
+                  with no icon keeps the tag, with W diagram-icon. Lede ships no icons: download the package from AWS
   --theme FILE    build/watch/check: brand tokens, a JSON file (at most 64 KiB) of hex colours: {"accent", "light": {...}, "dark": {...},
                   "series"}. Its palette and chart colours replace the house ones in both themes, and the page's own @accent is ignored
                   (W theme-override). Every colour that is text must read on its surfaces, 7:1 for fg and 4.5:1 for the other text tokens
@@ -194,6 +198,8 @@ function loadTheme(flag: ThemeFlag): LoadedTheme {
 interface Inputs {
   /** The largest local image inlined as a data: URI, in bytes, or null (`--link-images`) to leave the paths. */
   images: number | null;
+  /** `--icons`' folder, or null when it was not given. */
+  icons: string | null;
   /** `--theme`'s file, read once by `main` (a watch reads it again for each rebuild). */
   theme: LoadedTheme | null;
 }
@@ -201,6 +207,8 @@ interface Inputs {
 interface LoadOptions {
   artifact?: boolean;
   images?: number | null;
+  /** `--icons`' folder: a local copy of the AWS Architecture Icons package, or null. */
+  icons?: string | null;
   encode?: boolean;
   external?: ExternalOptions | null;
   themed?: boolean;
@@ -263,6 +271,7 @@ async function load(file: string, opts: LoadOptions = {}): Promise<LoadedPage> {
 function loadText(file: string, name: string, src: string, opts: LoadOptions): Loaded {
   const doc = parse(src, { ...parseOptions(file), themed: !!opts.themed });
   if (opts.images != null) doc.diagnostics.push(...inlineImages(doc, baseOf(file), opts.images, opts.encode ?? true));
+  if (opts.icons) doc.diagnostics.push(...attachIcons(doc, opts.icons, opts.encode ?? true));
   if (opts.artifact) doc.diagnostics.push(...artifactDiagnostics(doc));
   const findings = opts.external ? scanExternal(src, opts.external) : [];
   if (opts.external) {
@@ -352,7 +361,7 @@ interface Watching {
 async function build(file: string, out: string | null, flags: Set<string>, inputs: Inputs, watching?: Watching): Promise<boolean> {
   const name = nameOf(file);
   const brand = inputs.theme;
-  const page = await load(file, { artifact: flags.has('--artifact'), images: inputs.images, themed: brand !== null });
+  const page = await load(file, { artifact: flags.has('--artifact'), images: inputs.images, icons: inputs.icons, themed: brand !== null });
   const { src, doc, tabs } = page;
   if (watching) watching.files = page.partFiles;
   // `main` keeps OUT off FILE; a manifest's parts are inputs too, and are known only once it is read.
@@ -574,6 +583,7 @@ async function check(files: string[], flags: Set<string>, inputs: Inputs, allow:
     const page = await load(f, {
       artifact: flags.has('--artifact'),
       images: inputs.images,
+      icons: inputs.icons,
       encode: false,
       external,
       themed: brand !== null,
@@ -609,9 +619,9 @@ const FLAGS = [
   '--theme-strict',
 ];
 /** The options that take a value, as `NAME VALUE` or `NAME=VALUE` (`--allow` only as `--allow=VALUE`). */
-const VALUE_OPTIONS = new Set(['-o', '--image-max', '--allow', '--theme']);
+const VALUE_OPTIONS = new Set(['-o', '--image-max', '--allow', '--theme', '--icons']);
 /** What a misspelled option is compared with: the flags, plus the options that take a value and the ones `main` handles before it parses. */
-const KNOWN_OPTIONS = [...FLAGS, '--allow', '--help', '--version', '-o', '--image-max', '--theme', '-h', '-V'];
+const KNOWN_OPTIONS = [...FLAGS, '--allow', '--help', '--version', '-o', '--image-max', '--theme', '--icons', '-h', '-V'];
 
 interface Args {
   cmd: Command;
@@ -621,6 +631,8 @@ interface Args {
   imageMax: number | null;
   /** `--theme`'s file, or null when it was not given. */
   theme: string | null;
+  /** `--icons`' folder, or null when it was not given. */
+  icons: string | null;
   flags: Set<string>;
   /** The names of `--allow=`, all of them. */
   allow: string[];
@@ -671,6 +683,7 @@ function parseArgs(argv: string[]): Args | UsageError {
   let out: string | null = null;
   let imageMax: number | null = null;
   let theme: string | null = null;
+  let icons: string | null = null;
   let options = true; // until `--`, after which every word is a FILE
   for (let i = 0; i < rest.length; i++) {
     const a = rest[i];
@@ -692,6 +705,10 @@ function parseArgs(argv: string[]): Args | UsageError {
         if (!file) return { usage: '--theme needs a tokens file' };
         if (theme !== null) return { usage: '--theme given more than once' };
         theme = value;
+      } else if (name === '--icons') {
+        if (!file) return { usage: '--icons needs a folder' };
+        if (icons !== null) return { usage: '--icons given more than once' };
+        icons = value;
       } else if (name === '--image-max') {
         const bytes = parseSize(value ?? '');
         if (bytes === null) return { usage: '--image-max needs a size such as 300k or 2m' };
@@ -718,7 +735,7 @@ function parseArgs(argv: string[]): Args | UsageError {
     return { usage: '--fix and --dry-run rewrite the file, and a document read from - (stdin) has none' };
   // Silence would read as a clean page: a list of names that nothing checks is a mistake, not an ignored flag.
   if (cmd === 'check' && allow.length && !flags.has('--external')) return { usage: '--allow only means something with --external' };
-  return { cmd: cmd as Command, files, out, imageMax, theme, flags, allow };
+  return { cmd: cmd as Command, files, out, imageMax, theme, icons, flags, allow };
 }
 
 /** True when both paths are one existing file, whatever the names: a symlink or a hard link to it counts, and a path not yet written does not. */
@@ -759,7 +776,7 @@ async function main(argv: string[]): Promise<number> {
     process.stderr.write(`${parsed.usage === null ? '' : `lede: ${parsed.usage}\n`}${USAGE}\n`);
     return 2;
   }
-  const { cmd, files, out, imageMax, theme, flags, allow } = parsed;
+  const { cmd, files, out, imageMax, theme, icons, flags, allow } = parsed;
   if ((cmd === 'build' || cmd === 'watch') && flags.has('--shell') && flags.has('--unsafe-html')) {
     process.stderr.write('lede: --shell cannot be combined with --unsafe-html: raw html could plant its own controls and data block\n');
     return 2;
@@ -787,7 +804,11 @@ async function main(argv: string[]): Promise<number> {
       return 2;
     }
   }
-  const inputs: Inputs = { images: flags.has('--link-images') ? null : (imageMax ?? DEFAULT_IMAGE_MAX), theme: brand };
+  if (cmd !== 'ast' && icons !== null && !(existsSync(icons) && statSync(icons).isDirectory())) {
+    process.stderr.write(`lede: --icons ${icons} is not a folder\n`);
+    return 2;
+  }
+  const inputs: Inputs = { images: flags.has('--link-images') ? null : (imageMax ?? DEFAULT_IMAGE_MAX), icons, theme: brand };
   // The page goes to OUT, so OUT must not be the document: `build ok.lede -o ok.lede` would turn the source into HTML.
   const watched = cmd === 'watch' ? watchTarget(files[0], out) : null;
   const target = watched ?? (cmd === 'build' ? out : null);

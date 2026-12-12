@@ -156,6 +156,7 @@ Read a file below before using what it teaches; the reference above does not cov
 | `reference/tabs.md` | sections written or reviewed separately, several files combined into one page with tabs | not counted |
 | `reference/shell.md` | a page the reader will decide, approve, triage, rank, tune, edit or fill in and send back | not counted |
 | `reference/charts.md` | parts of a whole as a ring, or a small line of past values beside a big number | not counted |
+| `reference/aws.md` | AWS services drawn with their official icons | not counted |
 
 For jobs Lede does not suit (brand-exact design, apps, fixed-structure reports, content for GitHub previews) and what the page policy does not block, see https://github.com/lede-lang/lede/blob/main/docs/when-not-to-use.md.
 

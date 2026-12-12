@@ -1352,3 +1352,33 @@ and README blurbs that said "no JavaScript" now say "by default" or "in an ordin
 for services that render pages they did not write: keep the ordinary `build`, never `--shell`. Rejected: naming `--shell` in the skill
 description or the model reference (the cap of D55 is full, and every page would pay for a rare case); rewriting the Artifact section's
 last sentence (it holds for the shell too). Internal specs `lede-shell-editors` and `lede-artifact-publishing`, lede-lang/meta.
+
+## D91. `--icons DIR`: an `aws-NAME` node kind shows the official AWS icon, read from the user's own copy of the package
+The owner asked for AWS architecture diagrams with the official icons (D33 had left icons out of scope). Three constraints set the
+shape. AWS allows the icons in architecture diagrams and gives no licence to redistribute the set (the package holds no licence
+file), so Lede ships none, in the npm packages, the skill or this repository, and fetches none (D10's page fetches nothing, and the
+command line fetches nothing either). The parser and renderer read no files (D80). And the model reference sits at its cap (D55).
+
+So there is no new syntax. A node kind already matches `[a-z][\w-]*`, and `aws-lambda` is a kind today. The command line gains
+`--icons DIR` on `build`, `watch` and `check`: DIR is the user's unzipped copy of the AWS Architecture Icons package, and each flow
+diagram node whose kind is `aws-NAME` gets `icon`, a `data:` URI of that file, as a local image gets its `src` (D80). The renderer
+draws a node that has `icon` with the picture, unmodified and scaled uniformly, above the name in place of the kind tag. Names, short
+forms, limits and W `diagram-icon` `{node, kind, reason}` are in spec §9. A page built without the flag is the bytes it was: an
+`aws-` kind stays a tag, so a `.lede` file reads the same with and without the icons, and no rendered hash changes.
+
+The words are taught only in `skill/lede/reference/aws.md` (D72, as D89 did for `chart donut`): `spec/model-spec.md` and the
+reference in `SKILL.md` do not change, and `SKILL.md`'s table names the file. Its budget is 400 tokens, not counted yet.
+
+Rejected: bundling the icons or a subset (no licence to); fetching them at build time (the command line has no network path, and
+a build that depends on a remote host is not repeatable); an `icon=PATH` option on a node (a document would name files outside
+its tree, and a page written for one machine would not build on another); a `@icons` meta line naming the folder (where the icons
+are is a fact about the machine, not the page).
+
+Collisions: on the base commit (983f505) no tracked `.lede` file holds a kind starting with `aws-`, and such a kind changes only
+under the new flag.
+
+Not done, on purpose, and each wants its own decision: AWS-styled groups (AWS Cloud, Region, VPC and subnets, with their border
+colours and corner icons), which need a kind on `group` and so new grammar; icons in sequence diagrams and in the streaming viewer
+(`@lede-lang/stream` has no command line to read a folder); dark variants of the general icons in the dark theme; a second icon
+set under another prefix, which would make `--icons` take a named set. The probe round for `aws.md` did not run (no API key in
+the session).

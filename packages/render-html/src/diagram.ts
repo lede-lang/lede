@@ -80,6 +80,7 @@ const TIERS: Metrics[] = [
 ];
 const DESK_TIERS: Metrics[] = [DESK, { ...DESK, nameMax: 120, elMax: 76, nodeNode: 24, edgeNode: 16 }];
 const metrics = (compact: boolean, tier = 0): Metrics => (compact ? TIERS[tier] : DESK_TIERS[tier]);
+const ICON = 32; // an icon node's picture, in units
 const EL_LINE = 14; // extra height per wrapped edge label line (and group label line)
 
 /** A group's label as written, wrapped to the tier's group label width (measured in the sans it is drawn in, with sansLabelW's margin). */
@@ -161,6 +162,8 @@ export interface Placed {
 // ---- decision diamonds (stream-b) ----------------------------------------------------------
 const LINE = 16; // decision label line height
 
+/** A node draws its icon only when it is a data: image, so a document object built by hand cannot make the page fetch one (D91). */
+const hasIcon = (n: DiagramNode): boolean => !!n.icon?.startsWith('data:image/') && !isDecision(n);
 export const isDecision = (n: DiagramNode): boolean => n.kind === 'decision' || n.kind === 'choice';
 
 /** Text (sublabels and edge labels in mono, group labels in bold sans) wrapped to `max` units on at most three lines; Infinity keeps one line. */
@@ -377,9 +380,9 @@ function nodeSize(n: DiagramNode, compact = false, tier = 0): { w: number; h: nu
   const { lines, subs } = nodeText(n, compact, tier);
   const nameW = Math.max(...lines.map((l) => textWidth(l, NAME, { bold: true })));
   const subW = Math.max(0, ...subs.map((s) => textWidth(s, m.SUB, { mono: true })));
-  const tagW = n.kind ? textWidth(n.kind.toUpperCase(), m.TAG, { mono: true }) + 12 : 0;
+  const tagW = n.kind && !hasIcon(n) ? textWidth(n.kind.toUpperCase(), m.TAG, { mono: true }) + 12 : 0;
   const w = snap4(Math.max(compact ? 84 : 96, nameW + (compact ? 24 : 32), subW + (compact ? 24 : 32), tagW + 24));
-  const h = 28 + (lines.length - 1) * LINE + (n.kind ? m.tagH + 3 : 0) + subs.length * m.subH;
+  const h = 28 + (lines.length - 1) * LINE + (hasIcon(n) ? ICON + 4 : n.kind ? m.tagH + 3 : 0) + subs.length * m.subH;
   return { w, h: snap4(Math.max(40, h)) };
 }
 
@@ -1065,7 +1068,11 @@ function nodeSvgAt(b: Box & { node: DiagramNode; lines?: string[]; subs?: string
   const cls = ['node', n.focus ? 'focus' : '', n.kind ? kindClass(n.kind) : ''].filter(Boolean).join(' ');
   const parts = [`<g class="${esc(cls)}">`, `<rect class="box" x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}" rx="6"/>`];
   let y = b.y + 12;
-  if (n.kind) {
+  if (hasIcon(n)) {
+    // The official icon, unmodified and scaled uniformly, above the name; it stands in for the kind tag.
+    parts.push(`<image x="${b.x + b.w / 2 - ICON / 2}" y="${b.y + 8}" width="${ICON}" height="${ICON}" href="${esc(n.icon ?? '')}"/>`);
+    y = b.y + 8 + ICON;
+  } else if (n.kind) {
     const tw = textWidth(n.kind.toUpperCase(), m.TAG, { mono: true }) + 8;
     parts.push(`<rect class="tag" x="${b.x + 8}" y="${b.y + 8}" width="${tw.toFixed(0)}" height="${m.tagH}" rx="2"/>`);
     parts.push(`<text class="tagt" x="${b.x + 12}" y="${b.y + 4.5 + m.tagH}">${esc(n.kind.toUpperCase())}</text>`);

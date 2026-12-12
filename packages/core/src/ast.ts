@@ -196,6 +196,8 @@ export interface DiagramNode {
   kind: string | null;
   sub: string | null;
   focus: boolean;
+  /** A data: URI of the icon drawn in place of the kind tag. Never parsed: the command line sets it from a local icon folder (`--icons`). */
+  icon?: string;
 }
 export type EdgeStyle = 'solid' | 'dashed' | 'blocked';
 /** The status tones an edge or a sequence message may take (D80): `a -> b : allow | good`. */
