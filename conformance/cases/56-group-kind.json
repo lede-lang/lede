@@ -1,0 +1,94 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "type": "diagram",
+      "name": "net",
+      "kind": "flow",
+      "dir": "TB",
+      "dirExplicit": true,
+      "title": null,
+      "nodes": [
+        {
+          "id": "web",
+          "label": "Web",
+          "kind": "svc",
+          "sub": null,
+          "focus": false
+        },
+        {
+          "id": "db",
+          "label": "Database",
+          "kind": "db",
+          "sub": null,
+          "focus": false
+        },
+        {
+          "id": "lb",
+          "label": "Load balancer",
+          "kind": "aws-elb",
+          "sub": null,
+          "focus": false
+        }
+      ],
+      "edges": [
+        {
+          "from": "lb",
+          "to": "web",
+          "label": "",
+          "style": "solid",
+          "both": false,
+          "line": 5
+        },
+        {
+          "from": "web",
+          "to": "db",
+          "label": "",
+          "style": "solid",
+          "both": false,
+          "line": 5
+        }
+      ],
+      "groups": [
+        {
+          "id": "pub",
+          "label": "Public subnet",
+          "members": [
+            "lb"
+          ],
+          "kind": "aws-public-subnet"
+        },
+        {
+          "id": "priv",
+          "label": "Private subnet",
+          "members": [
+            "web",
+            "db"
+          ],
+          "kind": "aws-private-subnet"
+        },
+        {
+          "id": "vpc",
+          "label": "VPC",
+          "members": [
+            "pub",
+            "priv"
+          ],
+          "kind": "aws-vpc"
+        },
+        {
+          "id": "group4",
+          "label": "Team boundary",
+          "members": [
+            "vpc"
+          ],
+          "kind": "team"
+        }
+      ],
+      "notes": [],
+      "line": 1
+    }
+  ],
+  "data": {},
+  "diagnostics": []
+}

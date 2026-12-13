@@ -113,7 +113,8 @@ OPT-ID       = ( letter | digit ) , { letter | digit | "_" | "-" } ;
 verdict      = "chosen" | "picked" | "selected" | "rejected" ;                (* the verdict cell; any case *)
 
 diagram-stmt = group-stmt | note-stmt | edge-stmt | node-stmt ;
-group-stmt   = "group" , [ WS , NODE-ID ] , WS , quoted-string , WS , member , { ( "," | WS ) , member } ;
+group-stmt   = "group" , [ WS , NODE-ID ] , WS , quoted-string , WS , group-item , { ( "," | WS ) , group-item } ;
+group-item   = member | "kind=" , KIND ;   (* at least one member; KIND is a node kind's word, [a-z][\w-]* *)
 note-stmt    = "note" , WS , NODE-ID , { "," , NODE-ID } , ":" , REST ;
 edge-stmt    = targets , { arrow , targets } , [ ":" , REST ] , [ WS , "|" , WS , tone ] ;   (* recognised by containing an arrow; 4.17 *)
 tone         = "good" | "bad" | "warn" | "info" | "neutral" ;
@@ -412,7 +413,8 @@ other blocks. A diagram renders where it is declared.
 - Node: `id "Label" [kind] ["sub label"] [focus]`. Order of the extras is free; the first quoted
   string is the label, the second the sub label; a lowercase bare word is the kind (shown as a
   tag); `focus` or `*` marks a focal node (accent color; use on one or two). Re-declaring an id
-  updates it. Ids used before declaration become nodes labeled with the id.
+  updates it. Ids used before declaration become nodes labeled with the id. The command line may give a node an
+  icon in place of its kind tag (§9, `--icons`); to the parser and the renderer a kind is a word.
 - Edge: `a -> b`, `a --> b` (dashed: async, reply, optional), `a <-> b`; chains `a -> b -> c`;
   fan-out `a -> b, c` (every pair across adjacent hops). `: label` after the arrows labels the
   **last hop only**.
@@ -437,6 +439,11 @@ other blocks. A diagram renders where it is declared.
   a member nests inside. A node belongs to the first group that lists it (W `diagram-group`).
   An id that was only *used* in an edge may later be declared as a group; that edge then
   attaches to the group's boundary. Group cycles: E `diagram-group-cycle`.
+  `kind=WORD` anywhere after the label says what the boundary is (D92): `group vpc "VPC" kind=vpc web, db`. WORD is
+  one lowercase word as a node kind is (`[a-z][\w-]*`); anything else is ignored with W `diagram-option`, and a group still
+  needs a member. The kind is kept in the AST and changes nothing in the drawing by itself: a pack (§9, `--pack`) may give a
+  kind its own boundary line and `--icons` a corner icon. The line carries no meaning the label does not: the label is
+  always drawn, and the phone list and the text alternative name the group by it.
 - E `undeclared-diagram` (a `name: … -> …` line before `diagram name`), `diagram-name`,
   `diagram-redeclared`, `diagram-syntax`. W `diagram-empty`, `diagram-option`, `edge-tone` `{value, allowed}`.
 
@@ -944,7 +951,7 @@ with a migration note; once 1.0 ships, grammar changes follow an RFC process (to
 The command is `lede`, the bin of the npm package `@lede-lang/cli` (Node 22.12+; it runs as compiled JavaScript). The library
 packages are `@lede-lang/core` (parser) and `@lede-lang/html` (renderer). The three share one version (D48).
 
-`lede check FILE... [--json] [--fix [--dry-run]] [--artifact] [--image-max=SIZE] [--link-images] [--external [--allow=HOST,...]] [--theme TOKENS [--theme-strict]]` prints every diagnostic and exits 1 if any is an error, 0 otherwise (2 for
+`lede check FILE... [--json] [--fix [--dry-run]] [--artifact] [--image-max=SIZE] [--link-images] [--external [--allow=HOST,...]] [--theme TOKENS [--theme-strict]] [--icons DIR] [--pack FILE]` prints every diagnostic and exits 1 if any is an error, 0 otherwise (2 for
 a usage error or a missing file). Without `--json`, its last line, on stderr, is `ok` only when no file had a diagnostic of either
 severity; otherwise it is the counts summed over every file: `1 warning(s)`, `2 error(s)` or `1 error(s), 2 warning(s)`. A warning leaves
 the exit code at 0 but never gets `ok`: read the diagnostics above that line, since the exit code does not carry them. With `--json` there
@@ -1006,7 +1013,7 @@ other repairs, and its exit code is that of the file as written. Replacements ar
 findings it left. `lede build`
 does not read `--external` and never changes the text: redaction is an edit to the source, made once and reviewed, not a transform at build time.
 
-`lede build FILE [-o OUT] [--force] [--unsafe-html] [--allow-remote] [--artifact] [--shell] [--image-max=SIZE] [--link-images] [--theme TOKENS [--theme-strict]]` compiles the first FILE to one page. Diagnostics go to stderr as
+`lede build FILE [-o OUT] [--force] [--unsafe-html] [--allow-remote] [--artifact] [--shell] [--image-max=SIZE] [--link-images] [--theme TOKENS [--theme-strict]] [--icons DIR] [--pack FILE]` compiles the first FILE to one page. Diagnostics go to stderr as
 for `check`. With `-o` the page is written to OUT and a size line goes to stderr; without it the page goes to stdout. `-o=OUT` is the same as `-o OUT`; `-o` with
 no name after it, or with another option after it, is a usage error, and so is a second `-o`. OUT must not be the same file as any FILE (a symlink or hard link to it
 counts, and OUT need not exist yet): `lede` refuses with exit 2 instead of turning the source into HTML. A document with
@@ -1027,7 +1034,7 @@ and stderr says so. With `--artifact` the data block and runtime follow `<main>`
 meta tags are still omitted, so the Artifact host's own policy decides whether the runtime runs. `--shell` with `--unsafe-html` is a
 usage error: raw `html` could plant its own controls and data block. Exit codes for every
 command: 0 on success; 1 for `build` on errors without `--force` and for `check` on errors or, with `--external`, on any finding; 2 for a usage error (no command, an
-unknown command, no FILE, an option no command knows, `-o` without a name, `--image-max` without a size, `--allow` without a list or without `--external`, `--theme` without a file or given twice, `--theme-strict` without
+unknown command, no FILE, an option no command knows, `-o` without a name, `--image-max` without a size, `--icons` without a folder, given twice or naming something that is not a folder, `--pack` without a file, given twice or naming a file that is not a pack, `--allow` without a list or without `--external`, `--theme` without a file or given twice, `--theme-strict` without
 `--theme`, a tokens file that cannot be used (below), `--shell` with `--unsafe-html`, OUT the same file as a FILE, `-` misused as
 below) or a FILE that is missing or is a directory; 70 for an internal error, such as OUT not being writable or its directory missing. An exit-70 failure
 prints one line to stderr, `lede: MESSAGE`; with the environment variable `LEDE_DEBUG` set it prints the stack as well.
@@ -1099,6 +1106,47 @@ is printed like any other diagnostic by `build`, `watch` and `check`, and `check
 fetched, with or without `--allow-remote`, and a `data:` source passes through unchanged, as does a path that starts with `/` (a web-root URL,
 §4.16), with no `image-inline` warning.
 
+**Icons and packs (D91, D92).** `--icons DIR` (or `--icons=DIR`) names a folder of SVG icons of the user's own; `--pack FILE` names a
+pack, a JSON file that describes one icon set. `build`, `watch` and `check` take both. Lede ships no icon and no pack and fetches
+neither: an icon set whose owner gives no licence to redistribute it (the AWS Architecture Icons are one) is a download the user makes,
+and its pack is published by whoever maintains it.
+
+With `--icons` and no pack, in a flow diagram, a node whose kind is the name of an SVG file in the folder, at any depth (kind `queue`,
+file `queue.svg`), takes that icon: the node's `icon` becomes a `data:image/svg+xml` URI of the file, and the renderer draws it,
+unmodified and scaled uniformly to 32 units, above the node's name in place of the kind tag, on a white square of the same size (so a
+line-drawn icon stays readable on a dark page). A group with `kind=NAME` (§4.17) takes `NAME.svg` the same way: the renderer draws it in
+the group's top left corner, 24 units square (16 in a phone drawing), with the label beside it. A kind with no file is a kind tag as
+before, with no warning. When two files give the same name, the first in path order is used. A file that is not an SVG file of at most
+64 KiB is not drawn and gets W `diagram-icon` with `reason` `type`. A document names an icon and never a path, so it reads no file
+outside the folder.
+
+A pack is a JSON object in a regular file of at most 64 KiB:
+
+```
+{ "lede-pack": 1, "name": "cloud", "prefix": "cl-",
+  "icons": [ { "prefix": "Svc_", "suffix": "_48", "strip": ["Acme-"] } ],
+  "aliases": { "db": "managed-database" },
+  "groups": { "cl-network": { "stroke": "#8C4FFF", "dash": "6 4", "icon": "Network_32" } } }
+```
+
+`lede-pack` is 1. `prefix` is a lowercase word that ends in a hyphen; the pack speaks for the kinds that start with it, and only for
+those. Each `icons` rule names files: a file whose name, without `.svg`, starts with the rule's `prefix` and ends with its `suffix` is
+the icon named by what lies between, after one leading `strip` word is dropped, in lower case (`Svc_Acme-Managed-Database_48.svg` is
+`managed-database`); the first rule that takes a file names it. A node of kind `cl-NAME` takes the icon NAME, or the icon `aliases`
+maps NAME to. `groups` lists the pack's group kinds: `stroke` (`#RRGGBB`, or `fg` for the page's text color) and `dash` (`none`, or up
+to four numbers) set the group's `line`, which the renderer draws with square corners in place of the plain boundary, and `icon` is
+the file, without `.svg`, of its corner icon. A pack holds names and line styles and nothing else: no path, no pattern, no markup
+and nothing that runs, and a value outside these forms makes the file unusable (exit 2). The renderer checks `line` again and draws
+only a hex color or `fg` and a dash pattern.
+
+Under a pack, a node or group whose kind has the pack's prefix and no icon gets W `diagram-icon` at its diagram's line. For a node
+`detail` is `{node, kind, reason}`, with `reason` `unknown` (no such name in the folder; the message offers near names) or `type`; for a
+group it is `{group, kind, reason}`, with `unknown` (not one of the pack's group kinds; drawn as a plain group), `missing` (the folder
+has no such file) or `type`. A group kind the pack lists without an `icon` gets none and no warning. `--pack` without `--icons` draws
+the group lines, encodes no icon and reports only `unknown` group kinds. `check` reports the same warnings and encodes nothing. A page
+built with neither option is the bytes it was before them. Sequence diagrams take no icon. The page policy is
+unchanged (`img-src` already allows `data:`), and a page holds one copy of an icon for each drawing of a node that shows it.
+
 **Pages of tabs (D85).** When FILE is a manifest (§4.21), `build`, `watch` and `check` read each part a tab line names as a `data x <
 file.csv` load is read: relative to FILE's directory and confined to its tree, symlinks resolved on both sides, at most 5 MB. A part that
 cannot be read is E `tab-path` `{path, kind}` on its tab line, `kind` `outside` (the path, as written or through a symlink, leaves the tree)
@@ -1111,8 +1159,8 @@ part's bytes, which is what a pin (§4.21) is taken from. `check --fix` rewrites
 rebuilds on a change to FILE or to any part the last build read. `ast` prints the manifest alone and reads no part. `--shell` adds
 nothing to a page of tabs, and stderr says so (`FILE: --shell had no effect: a page of tabs does not take the shell yet`).
 
-`lede watch FILE [-o OUT] [--theme TOKENS [--theme-strict]]` builds FILE to OUT, or to `NAME.html` beside `NAME.lede`, then rebuilds on every change until stopped. It always
-renders as if `--force` were given, and honours `--unsafe-html`, `--allow-remote`, `--shell`, `--image-max`, `--link-images`, `--theme` and `--theme-strict`; a change to an image file
+`lede watch FILE [-o OUT] [--theme TOKENS [--theme-strict]] [--icons DIR] [--pack FILE]` builds FILE to OUT, or to `NAME.html` beside `NAME.lede`, then rebuilds on every change until stopped. It always
+renders as if `--force` were given, and honours `--unsafe-html`, `--allow-remote`, `--shell`, `--image-max`, `--link-images`, `--icons`, `--pack`, `--theme` and `--theme-strict`; a change to an image file
 does not rebuild, only a change to FILE (or, for a manifest, to one of its parts) does. With `--shell`, the note that the flag had no
 effect is printed on the first build it holds for, and again only if a page that took the shell stops doing so; it is not repeated on every save. It watches FILE's
 directory and picks FILE's events by name, so an editor's save that writes a temporary file and renames it over FILE is seen like an in-place write. Only the first
@@ -1147,7 +1195,7 @@ step, rule}` (`rule` is `order`, `step`, `range`, `grid`, `grid-max` or `count`)
 the surface (`bg`, `surface` or `accent-tint`). So does `external` (above) `{kind, text}`. So does `status-value` (§4.3) `{word, tone, allowed}`: the entry as written, with `allowed`
 the five tones. So does `note-kind` (§4.7) `{word, use}`. So does `meta-url` (§4.3) `{key, value, kind}`: `key` is `image` or `canonical`,
 `value` the text as written and `kind` one of `relative`, `data`, `scheme` or `invalid`. So does `artifact-image` `{src, kind}`: `src` is the image path as written and `kind` is
-`local`. So does `image-inline` `{src, reason}`: `src` is the path as written and `reason` is `size`, `page-size`, `type`, `missing` or `outside`. The brand-token codes carry it too:
+`local`. So does `image-inline` `{src, reason}`: `src` is the path as written and `reason` is `size`, `page-size`, `type`, `missing` or `outside`. So does `diagram-icon` `{node, kind, reason}`: the node's id, its kind as written and `unknown` or `type`; for a group it is `{group, kind, reason}`, with the group's id and `unknown`, `missing` or `type` (§9, Icons and packs). The brand-token codes carry it too:
 `theme-value` `{key, value}`, `theme-key` `{key}` (`fonts` also has `reason`), `theme-adjusted` `{token, theme, from, to, ratio, required, against}`, `theme-surface`
 `{token, theme, required, against}` and `theme-override` `{key}`. So does `heading-skip` (§4.4) `{from, to}`: the level of the heading before and of this one, as written (`--fix` leaves it). So does the error
 form of `data-redefined` (§4.11) `{name, columns, redefined}`; the warning of the same code has none. The tab codes (§4.21) carry it:
@@ -1393,6 +1441,8 @@ chart-opt    = … | "labels=end" | "labels=all" | "hatch=" ( x-value | quoted-s
 table-opt    = … | "target=" col ;
 kpi          = "kpi" , WS , label , "|" , value , { "|" , field } ;   (* a field exactly "bar" after the value is the bar flag; "spark=" ID "." column is the sparkline (§4.15) *)
 diagram-stmt = "legend" | group-stmt | note-stmt | edge-stmt | node-stmt ;   (* "legend" alone *)
+group-stmt   = "group" , [ WS , NODE-ID ] , WS , quoted-string , WS , group-item , { ( "," | WS ) , group-item } ;
+group-item   = member | "kind=" , KIND ;   (* D92 *)
 ```
 
 The keywords are now `data chart table kpi diagram image grid cards step`, all lowercase at the start
