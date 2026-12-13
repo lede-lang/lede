@@ -1,5 +1,9 @@
 # Changelog
 
+## <small>0.2.17 (2026-12-13)</small>
+
+* feat: icons on diagram nodes and groups (--icons), icon-set packs (--pack) and kind= on a group (#64 ([be97b19](https://github.com/lede-lang/lede/commit/be97b19)), closes [#64](https://github.com/lede-lang/lede/issues/64)
+
 ## <small>0.2.16 (2026-12-05)</small>
 
 * feat: chart donut, kpi sparklines, the streaming viewer and Artifact publishing (#61) ([d72aad6](https://github.com/lede-lang/lede/commit/d72aad6)), closes [#61](https://github.com/lede-lang/lede/issues/61) [#33](https://github.com/lede-lang/lede/issues/33) [#27](https://github.com/lede-lang/lede/issues/27) [#18](https://github.com/lede-lang/lede/issues/18) [#20](https://github.com/lede-lang/lede/issues/20) [#25](https://github.com/lede-lang/lede/issues/25)
