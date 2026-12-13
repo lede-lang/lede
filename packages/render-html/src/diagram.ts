@@ -164,25 +164,16 @@ const LINE = 16; // decision label line height
 
 /** A node draws its icon only when it is a data: image, so a document object built by hand cannot make the page fetch one (D91). */
 /**
- * How the boundary of a group of a known kind is drawn (D92): the line AWS's architecture diagrams give that boundary. The colours
- * are AWS's and stay the same in both themes; AWS Cloud takes the text colour, since its own near-black would vanish on a dark page.
- * `dash` is a stroke-dasharray, or `none` for a solid line. A kind not listed is drawn as a group always was.
+ * The line of a group that carries one (D92), as an inline style: the command line sets `line` from a pack file. Only a six-digit hex
+ * color or `fg` and a short dash pattern are drawn, so a document object built by hand cannot put other CSS in the page.
  */
-const GROUP_KINDS: Record<string, { stroke: string; dash: string }> = {
-  'aws-cloud': { stroke: 'var(--fg)', dash: 'none' },
-  'aws-account': { stroke: '#E7157B', dash: 'none' },
-  'aws-region': { stroke: '#00A4A6', dash: '3 3' },
-  'aws-az': { stroke: '#00A4A6', dash: '6 4' },
-  'aws-vpc': { stroke: '#8C4FFF', dash: 'none' },
-  'aws-public-subnet': { stroke: '#7AA116', dash: 'none' },
-  'aws-private-subnet': { stroke: '#00A4A6', dash: 'none' },
-  'aws-security-group': { stroke: '#DD344C', dash: 'none' },
-  'aws-auto-scaling-group': { stroke: '#ED7100', dash: '6 4' },
-  'aws-data-center': { stroke: '#7D8998', dash: 'none' },
-};
+function groupLine(g: DiagramGroup | undefined): string | null {
+  const l = g?.line;
+  if (!l || !/^(#[0-9a-fA-F]{6}|fg)$/.test(l.stroke) || !/^(none|\d{1,2}( \d{1,2}){0,3})$/.test(l.dash)) return null;
+  return `stroke:${l.stroke === 'fg' ? 'var(--fg)' : l.stroke};stroke-dasharray:${l.dash}`;
+}
 /** The side of a group's corner icon, in units, and the room it takes from the label beside it: 0 when the group has no icon to draw. */
-const groupIcon = (g: DiagramGroup | undefined, compact: boolean): number =>
-  g?.icon?.startsWith('data:image/') && g.kind !== undefined && g.kind in GROUP_KINDS ? (compact ? 16 : 24) : 0;
+const groupIcon = (g: DiagramGroup | undefined, compact: boolean): number => (g?.icon?.startsWith('data:image/') ? (compact ? 16 : 24) : 0);
 const hasIcon = (n: DiagramNode): boolean => !!n.icon?.startsWith('data:image/') && !isDecision(n);
 export const isDecision = (n: DiagramNode): boolean => n.kind === 'decision' || n.kind === 'choice';
 
@@ -1488,9 +1479,9 @@ function drawPlaced(d: DiagramBlock, p: Placed, uid: string, compact: boolean): 
   out.push(markers(uid, d.edges));
   const written = new Map(d.groups.map((g) => [g.id, g]));
   for (const g of [...p.groups].toSorted((a, b) => a.depth - b.depth)) {
-    const look = GROUP_KINDS[written.get(g.id)?.kind ?? ''];
-    // A known kind has square corners and its own line; the values come from the table above, never from the document.
-    const own = look ? ` rx="0" style="stroke:${look.stroke};stroke-dasharray:${look.dash}"` : ' rx="8"';
+    const line = groupLine(written.get(g.id));
+    // A group with a line of its own has square corners; the values are checked above, never copied from the document as written.
+    const own = line ? ` rx="0" style="${line}"` : ' rx="8"';
     out.push(`<rect class="grp" x="${g.x.toFixed(1)}" y="${g.y.toFixed(1)}" width="${g.w.toFixed(1)}" height="${g.h.toFixed(1)}"${own}/>`);
   }
   // Edges before nodes so lines sit behind boxes; labels last so their masks cover nothing but lines.

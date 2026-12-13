@@ -2924,7 +2924,7 @@ export class LedeParser {
           this.diag(
             'warning',
             'diagram-option',
-            `ignored kind "${value}" on group "${q.value}": a kind is one lowercase word, such as kind=aws-vpc`,
+            `ignored kind "${value}" on group "${q.value}": a kind is one lowercase word, such as kind=vpc`,
             L,
             col,
           );

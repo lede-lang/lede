@@ -1353,65 +1353,68 @@ for services that render pages they did not write: keep the ordinary `build`, ne
 description or the model reference (the cap of D55 is full, and every page would pay for a rare case); rewriting the Artifact section's
 last sentence (it holds for the shell too). Internal specs `lede-shell-editors` and `lede-artifact-publishing`, lede-lang/meta.
 
-## D91. `--icons DIR`: an `aws-NAME` node kind shows the official AWS icon, read from the user's own copy of the package
-The owner asked for AWS architecture diagrams with the official icons (D33 had left icons out of scope). Three constraints set the
-shape. AWS allows the icons in architecture diagrams and gives no licence to redistribute the set (the package holds no licence
-file), so Lede ships none, in the npm packages, the skill or this repository, and fetches none (D10's page fetches nothing, and the
-command line fetches nothing either). The parser and renderer read no files (D80). And the model reference sits at its cap (D55).
+## D91. `--icons DIR` and `--pack FILE`: a node kind shows an icon from the user's own folder; an icon set is described by a pack
+The owner asked for AWS architecture diagrams with the official icons (D33 had left icons out of scope), and then that the AWS part
+live outside Lede, since not every user wants it. Four constraints set the shape. An icon set may carry no licence to redistribute
+it (the AWS package holds no licence file), so Lede ships no icon, in the npm packages, the skill or this repository, and fetches
+none (D10's page fetches nothing, and the command line fetches nothing either). The parser and renderer read no files (D80). The
+model reference sits at its cap (D55). And Lede names no vendor: what `aws-lambda` means is not Lede's to say.
 
-So there is no new syntax. A node kind already matches `[a-z][\w-]*`, and `aws-lambda` is a kind today. The command line gains
-`--icons DIR` on `build`, `watch` and `check`: DIR is the user's unzipped copy of the AWS Architecture Icons package, and each flow
-diagram node whose kind is `aws-NAME` gets `icon`, a `data:` URI of that file, as a local image gets its `src` (D80). The renderer
-draws a node that has `icon` with the picture, unmodified and scaled uniformly, above the name in place of the kind tag. Names, short
-forms, limits and W `diagram-icon` `{node, kind, reason}` are in spec §9. A page built without the flag is the bytes it was: an
-`aws-` kind stays a tag, so a `.lede` file reads the same with and without the icons, and no rendered hash changes.
+So there is no new syntax for a node and nothing about any icon set in Lede. A node kind already matches `[a-z][\w-]*`. The command
+line gains two options on `build`, `watch` and `check`. `--icons DIR` is a folder of SVG files: a flow diagram node whose kind is
+the name of a file in it gets `icon`, a `data:` URI of that file, as a local image gets its `src` (D80), and the renderer draws a
+node that has `icon` with the picture, unmodified and scaled uniformly, above the name in place of the kind tag. `--pack FILE` is a
+JSON file that says how one icon set is named: the prefix its kinds start with, rules that turn the set's file names into icon
+names (a prefix, a suffix and leading words to drop), short forms, and its group kinds (D92). A pack is data. It holds no path, no
+pattern and no code; every value is checked against a fixed form when the file is read, and the renderer checks what it draws
+again. Under a pack a kind with its prefix and no icon is W `diagram-icon`; with no pack an absent file is nothing. Spec §9 has
+the format. A page built without the options is the bytes it was, and no rendered hash changes.
 
-The words are taught only in `skill/lede/reference/aws.md` (D72, as D89 did for `chart donut`): `spec/model-spec.md` and the
-reference in `SKILL.md` do not change, and `SKILL.md`'s table names the file. Its budget is 400 tokens, not counted yet.
+A white square sits under each node icon. Filled tiles cover it; dark line drawings would vanish on a dark page without it. The
+icon file is drawn as it is.
 
-Rejected: bundling the icons or a subset (no licence to); fetching them at build time (the command line has no network path, and
-a build that depends on a remote host is not repeatable); an `icon=PATH` option on a node (a document would name files outside
+The pack for the AWS Architecture Icons, the text that teaches its words to a model and the tool that downloads the icons are in a
+repository of their own, not here. Lede's skill, `spec/model-spec.md` and the frozen prompts do not change.
+
+Rejected: an AWS table inside Lede (the first draft of this change; it made Lede carry one vendor's names and colours for every
+user); bundling icons or a subset (no licence to); fetching them at build time (the command line has no network path, and a build
+would depend on a vendor's servers); a pack as a JavaScript module or with regular expressions for file names (a pack is a file
+someone else wrote, so it must not run or be able to stall the build); `icon=PATH` on a node (a document would name files outside
 its tree, and a page written for one machine would not build on another); a `@icons` meta line naming the folder (where the icons
 are is a fact about the machine, not the page).
 
-Collisions: on the base commit (983f505) no tracked `.lede` file holds a kind starting with `aws-`, and such a kind changes only
-under the new flag.
-
-A white square sits under each node icon. The service icons are filled tiles and cover it; the general icons (a user, a client)
-are dark line drawings, and without it they vanish on a dark page. The icon file is drawn as it is.
+Collisions: none. A kind changes only under the new options.
 
 Not done, on purpose, and each wants its own decision: icons in sequence diagrams and in the streaming viewer
-(`@lede-lang/stream` has no command line to read a folder); a second icon set under another prefix, which would make `--icons`
-take a named set. AWS-styled groups are D92. The probe round for `aws.md` did not run (no API key in the session).
+(`@lede-lang/stream` has no command line to read a folder); more than one pack in a build; a pack found by name from an installed
+package, in place of a path.
 
-## D92. `kind=` on a group: ten AWS boundary kinds are drawn as AWS draws them, with the corner icon under `--icons`
-The owner asked for the AWS groupings after D91: AWS Cloud, account, Region, Availability Zone, VPC, the two subnets, security
-group, Auto Scaling group and corporate data center, each with its line and, for eight of them, a corner icon. A node says what
-it is with its kind; a group had nowhere to say it, so this is new grammar.
+## D92. `kind=` on a group, and a pack's group kinds: a boundary line and a corner icon
+The owner asked for the AWS groupings: AWS Cloud, account, Region, VPC and the rest, each with its line and corner icon. A node
+says what it is with its kind; a group had nowhere to say it, so this is new grammar. What a kind looks like is the pack's (D91).
 
 `group [id] "Label" [kind=WORD] member, member …`. `kind=WORD` may stand anywhere among the members, and WORD is one lowercase
 word as a node kind is. A bad value is W `diagram-option` and ignored, as a bad `dir=` is; a group with a kind and no member is
-still E `diagram-syntax`. The AST's group gains `kind`, kept for any word. The renderer knows ten (spec §4.17): for those the
-boundary has square corners and the stroke and dash of AWS's group, taken from a table in the renderer and never from the
-document, written as an inline style on the one rectangle so the stylesheet, and with it every page that names no kind, is the
-bytes it was. `aws-cloud` takes the text color, since AWS's own is near black and would not show on a dark page. An unknown kind
-draws as a plain group with no warning from the parser, so a later renderer may learn more kinds without a grammar change.
+still E `diagram-syntax`. The AST's group gains `kind`. The parser and the renderer give no kind a meaning: a group with a kind and
+nothing else is drawn as a group always was.
 
-Under `--icons` (D91) the command line gives a group of a known kind `icon`, a `data:` URI of the file in the package's group
-icons, and the renderer draws it in the top left corner at 24 units (16 on a phone) with the label beside it. `aws-az` and
-`aws-security-group` have no icon in AWS's set. W `diagram-icon` `{group, kind, reason}` reports an `aws-` kind that is not one
-of the ten (`unknown`) and a folder without the file (`missing`). Without the flag a known kind still gets its line: the colours
-are Lede's code, the pictures are AWS's files.
+A pack lists group kinds, each with a `stroke` (a six-digit hex color, or `fg` for the page's text color, which a near-black brand
+color needs on a dark page), a `dash` and the file of a corner `icon`. The command line sets the group's `line` and `icon` from
+them; the renderer draws a group that has `line` with square corners and that stroke, as an inline style on the one rectangle, so
+the stylesheet, and with it every page that uses no pack, is the bytes it was. The corner icon is 24 units (16 on a phone) with the
+label beside it. With `--icons` and no pack, `kind=NAME` takes `NAME.svg` as a node does. W `diagram-icon` `{group, kind, reason}`
+reports a kind with the pack's prefix that the pack does not list (`unknown`) and a folder without the file (`missing`).
 
 Rejected: a kind as a bare word before the members, as a node has (a member id and a kind are both bare words, so `group "VPC"
 vpc web` would be ambiguous and every existing group with a first member matching a kind would change); a prefix on the group's
-id (an id is the author's name for the thing); deriving the look from the label (a label is prose); classes in the stylesheet for
-the ten kinds (every rendered page's bytes and hashes would change for a feature most pages never use).
+id (an id is the author's name for the thing); deriving the look from the label (a label is prose); colours and dashes written
+on the group line (a page would carry styling, which Lede keeps out of the source); a table of kinds in the renderer or classes in
+the stylesheet (one vendor's look in every page's bytes).
 
 Collisions: on the base commit no tracked `.lede` file holds a group line with `kind=`, and before this such a word was E
 `diagram-syntax` (an id cannot hold `=`), so no page that built changes.
 
 Process: `CONTRIBUTING.md` adds a word only when the model reference still fits and a benchmark round shows models use it.
-The reference is untouched (the option is taught only in `skill/lede/reference/aws.md`, so D55's cap and the published numbers
-stand), and no round ran: the owner asked for the grammar directly and the session had no API key. A round is owed before the
-option moves into the model reference.
+The reference is untouched (`kind=` on a group is taught by the pack's own text, outside this repository, so D55's cap and the
+published numbers stand), and no round ran: the owner asked for the grammar directly and the session had no API key. A round is
+owed before the option moves into the model reference.

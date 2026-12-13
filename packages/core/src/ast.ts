@@ -216,8 +216,10 @@ export interface DiagramGroup {
   id: string;
   label: string;
   members: string[];
-  /** `kind=WORD` on the group line (D92): what the boundary stands for, such as `aws-vpc`. Omitted when the line has none. */
+  /** `kind=WORD` on the group line (D92): what the boundary stands for, such as `vpc`. Omitted when the line has none. */
   kind?: string;
+  /** The boundary's line, in place of the plain group's: `stroke` is `#RRGGBB` or `fg` (the text color), `dash` is `none` or a dash pattern. Never parsed: the command line sets it from a pack file (`--pack`). */
+  line?: { stroke: string; dash: string };
   /** A data: URI of the icon drawn in the group's corner. Never parsed: the command line sets it from a local icon folder (`--icons`). */
   icon?: string;
 }
