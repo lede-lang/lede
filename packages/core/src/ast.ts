@@ -265,6 +265,8 @@ export interface DiagramBlock {
   frames?: DiagramFrame[];
   /** v0.4: `NAME: legend` draws a key of the node kinds and arrow styles used. Omitted when unused. */
   legend?: boolean;
+  /** D93: what the key calls each arrow style, from `NAME: legend solid="…" dashed="…"`. Omitted when none is named. */
+  legendText?: Partial<Record<'solid' | 'dashed' | 'both' | 'blocked', string>>;
   line: number;
 }
 
