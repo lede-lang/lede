@@ -1,0 +1,116 @@
+{
+  "meta": {},
+  "blocks": [
+    {
+      "type": "diagram",
+      "name": "site",
+      "kind": "flow",
+      "dir": "LR",
+      "dirExplicit": true,
+      "title": null,
+      "nodes": [
+        {
+          "id": "users",
+          "label": "Visitors",
+          "kind": "user",
+          "sub": null,
+          "focus": false
+        },
+        {
+          "id": "web",
+          "label": "Site",
+          "kind": "svc",
+          "sub": null,
+          "focus": false
+        },
+        {
+          "id": "ci",
+          "label": "CI",
+          "kind": "ext",
+          "sub": null,
+          "focus": false
+        }
+      ],
+      "edges": [
+        {
+          "from": "users",
+          "to": "web",
+          "label": "",
+          "style": "solid",
+          "both": false,
+          "line": 5
+        },
+        {
+          "from": "ci",
+          "to": "web",
+          "label": "",
+          "style": "dashed",
+          "both": false,
+          "line": 6
+        }
+      ],
+      "groups": [
+        {
+          "id": "cloud",
+          "label": "Cloud",
+          "members": [
+            "web"
+          ]
+        }
+      ],
+      "notes": [],
+      "line": 1,
+      "legend": true,
+      "legendText": {
+        "solid": "request path",
+        "dashed": "deploy path"
+      }
+    },
+    {
+      "type": "diagram",
+      "name": "n",
+      "kind": "flow",
+      "dir": "TB",
+      "title": null,
+      "nodes": [
+        {
+          "id": "legend",
+          "label": "Legend node",
+          "kind": null,
+          "sub": null,
+          "focus": false
+        },
+        {
+          "id": "x",
+          "label": "x",
+          "kind": null,
+          "sub": null,
+          "focus": false
+        }
+      ],
+      "edges": [
+        {
+          "from": "x",
+          "to": "legend",
+          "label": "",
+          "style": "solid",
+          "both": false,
+          "line": 11
+        }
+      ],
+      "groups": [],
+      "notes": [],
+      "line": 9
+    }
+  ],
+  "data": {},
+  "diagnostics": [
+    {
+      "severity": "warning",
+      "code": "diagram-option",
+      "message": "ignored shape= on node legend",
+      "line": 10,
+      "col": 25
+    }
+  ]
+}

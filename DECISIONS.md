@@ -1418,3 +1418,24 @@ Process: `CONTRIBUTING.md` adds a word only when the model reference still fits 
 The reference is untouched (`kind=` on a group is taught by the pack's own text, outside this repository, so D55's cap and the
 published numbers stand), and no round ran: the owner asked for the grammar directly and the session had no API key. A round is
 owed before the option moves into the model reference.
+
+## D93. `legend` names what each arrow style means, and a pack's groups key themselves
+The owner asked for a legend on AWS architecture diagrams, with and without Lede. `NAME: legend` (v0.4) already drew a key, but
+with general words: a dashed arrow was "async / reply / optional", where an AWS diagram's dashed line is its deploy path. And it
+always added a rounded `boundary` swatch, which misdraws a group a pack gives a square line and a corner icon (D92).
+
+`NAME: legend solid="…" dashed="…" both="…" blocked="…"`: any of the four style words, each with a quoted text, after `legend`.
+The text replaces that style's general words in the key; a style no edge uses stays out of the key. The AST's diagram gains
+`legendText`. Only these four words are options: any other word after `legend` keeps the line what it was, a node named
+`legend` (with W `diagram-option` for each `word=`). When every group is drawn with a line of its own, the key leaves out
+`boundary`: each group's label and line already say what it is.
+
+Rejected: a legend block of free rows (a second place to describe the drawing, which would drift from it); keying each pack
+group kind with its own swatch (the group's label is on the drawing beside its line, so a key row repeats it); words for
+node kinds (each node shows its own tag or icon).
+
+Collisions: on the base commit no tracked `.lede` or Markdown file holds `: legend` followed by `word=`; before this such a line
+declared a node named `legend` and warned W `diagram-option` for each option, so no page that built without warnings changes.
+
+Process: the model reference is untouched (D55's cap and published numbers stand); the AWS skill's own Lede reference teaches the
+options. No benchmark round ran (no API key in the session); one is owed before the options enter the model reference.

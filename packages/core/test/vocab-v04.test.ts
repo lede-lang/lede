@@ -248,6 +248,31 @@ test('NAME: legend sets legend on flow diagrams; warns and is ignored on sequenc
   assert.equal('legend' in only<DiagramBlock>('diagram f\nf: legend "Key"\n', 'diagram')[0], false);
 });
 
+test('D93: legend names its arrow styles; other words after legend keep it a node', () => {
+  const [f] = only<DiagramBlock>('diagram f\nf: a -> b\nf: a --> b\nf: legend solid="request path" dashed="deploy path"\n', 'diagram');
+  assert.equal(f.legend, true);
+  assert.deepEqual(f.legendText, { solid: 'request path', dashed: 'deploy path' });
+  assert.deepEqual(
+    f.nodes.map((n) => n.id),
+    ['a', 'b'],
+  );
+  const [g] = only<DiagramBlock>(
+    'diagram g\ng: a -> b\ng: legend dashed=""\ng: legend both="two ways"\ng: legend both="both"\n',
+    'diagram',
+  );
+  assert.deepEqual(g.legendText, { both: 'both' }, 'an empty text names nothing; a later text replaces an earlier one');
+  const doc = parse('diagram h\nh: legend shape="box"\n');
+  assert.deepEqual(
+    (doc.blocks[0] as DiagramBlock).nodes.map((n) => n.id),
+    ['legend'],
+  );
+  assert.equal('legend' in doc.blocks[0], false);
+  assert.deepEqual(
+    parse('diagram s sequence\ns: a -> b\ns: legend solid="x"\n').diagnostics.map((d) => d.code),
+    ['legend-kind'],
+  );
+});
+
 // ---------------------------------------------------------------- fixtures and streaming
 
 const exDir = new URL('../../../examples/v04/', import.meta.url);

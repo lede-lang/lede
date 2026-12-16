@@ -1,0 +1,11 @@
+diagram site dir=LR
+site: users "Visitors" user
+site: web "Site" svc
+site: ci "CI" ext
+site: users -> web
+site: ci --> web
+site: group cloud "Cloud" web
+site: legend solid="request path" dashed="deploy path"
+diagram n
+n: legend "Legend node" shape=box
+n: x -> legend

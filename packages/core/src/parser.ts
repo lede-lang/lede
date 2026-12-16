@@ -2856,14 +2856,26 @@ export class LedeParser {
     }
 
     // NAME: legend (v0.4): a key of node kinds and arrow styles. Flow diagrams only.
-    if (s === 'legend') {
-      if (d.kind === 'sequence')
+    // D93: `legend solid="request path" dashed="deploy path"` names what each arrow style means in this diagram. Only the four
+    // style words are options here; any other `legend …` line is still a node named legend, as before.
+    const lg = /^legend((?:\s+(?:solid|dashed|both|blocked)="[^"]*")*)$/.exec(s);
+    if (lg) {
+      if (d.kind === 'sequence') {
         this.diag('warning', 'legend-kind', `legend applies to flow diagrams; ignored on sequence diagram ${d.name}`, L, col);
-      else if (d.legend !== true) {
-        d.legend = true;
-        return true;
+        return false;
       }
-      return false;
+      let changed = d.legend !== true;
+      d.legend = true;
+      for (const [, k, v] of lg[1].matchAll(/(solid|dashed|both|blocked)="([^"]*)"/g)) {
+        const text = v.trim();
+        if (!text) continue;
+        const named = (d.legendText ??= {});
+        if (named[k as 'solid'] !== text) {
+          named[k as 'solid'] = text;
+          changed = true;
+        }
+      }
+      return changed;
     }
 
     // alt "cond" / opt "cond" / else ["cond"] / end   (sequence only). A line that starts with one of

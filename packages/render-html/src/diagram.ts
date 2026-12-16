@@ -1455,13 +1455,18 @@ function legendKey(d: DiagramBlock): string {
     item(swatch(30, 20, `<g class="${esc(cls)}">${shape}</g>`), `<span class="tag">${esc(k.toUpperCase())}</span>`);
   }
   if (d.nodes.some((n) => n.focus)) item(swatch(30, 20, `<g class="node focus">${SW_BOX}</g>`), 'focus');
-  if (d.groups.length) item(swatch(30, 20, '<rect class="grp" x="1" y="1" width="28" height="18" rx="5"/>'), 'boundary');
+  // A group drawn with a line of its own (a pack's kind, D92) is its own key: its label and line say what it is, and the generic
+  // rounded swatch would misdraw it (D93).
+  if (d.groups.length && !d.groups.every((g) => groupLine(g)))
+    item(swatch(30, 20, '<rect class="grp" x="1" y="1" width="28" height="18" rx="5"/>'), 'boundary');
   const used = new Set<KeyArrow>();
   for (const e of d.edges) {
     if (e.both) used.add('both');
     if (!(e.both && e.style === 'solid')) used.add(e.style);
   }
-  for (const k of ['solid', 'dashed', 'both', 'blocked'] as const) if (used.has(k)) item(arrowSwatch(k), KEY_ARROW[k]);
+  // The writer's words for a style (D93) replace the general ones.
+  for (const k of ['solid', 'dashed', 'both', 'blocked'] as const)
+    if (used.has(k)) item(arrowSwatch(k), d.legendText?.[k] ? esc(d.legendText[k]) : KEY_ARROW[k]);
   // Each tone used: its colour, named by the label of the first edge that has one (the tone word when none does).
   const tones = new Map<EdgeTone, string>();
   for (const e of d.edges) if (e.tone && !tones.get(e.tone)) tones.set(e.tone, e.label.trim());

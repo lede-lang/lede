@@ -1440,7 +1440,8 @@ chart-range  = "chart" , WS , "range" , WS , ID , { WS , ( "from=" col | "to=" c
 chart-opt    = … | "labels=end" | "labels=all" | "hatch=" ( x-value | quoted-string ) ;
 table-opt    = … | "target=" col ;
 kpi          = "kpi" , WS , label , "|" , value , { "|" , field } ;   (* a field exactly "bar" after the value is the bar flag; "spark=" ID "." column is the sparkline (§4.15) *)
-diagram-stmt = "legend" | group-stmt | note-stmt | edge-stmt | node-stmt ;   (* "legend" alone *)
+diagram-stmt = legend-stmt | group-stmt | note-stmt | edge-stmt | node-stmt ;
+legend-stmt  = "legend" , { WS , ( "solid" | "dashed" | "both" | "blocked" ) , "=" , quoted-string } ;   (* D93 *)
 group-stmt   = "group" , [ WS , NODE-ID ] , WS , quoted-string , WS , group-item , { ( "," | WS ) , group-item } ;
 group-item   = member | "kind=" , KIND ;   (* D92 *)
 ```
@@ -1541,6 +1542,14 @@ cell that is only a date/time renders as a chip. No grammar or AST change.
 W `legend-kind`, ignored. When edges carry tones (§4.17), the key also lists each tone used, in the order first seen: a swatch
 in the tone's color and the label of the first edge of that tone that has one (the tone word when none has). `NAME: legend "Key"` and edges such as `NAME: x -> legend` still declare or
 use a node named `legend`.
+
+`NAME: legend solid="request path" dashed="deploy path"` (D93) also names what an arrow style means in this diagram: the options
+are the four style words `solid`, `dashed`, `both` and `blocked`, each with a quoted text that replaces the key's general words
+for that style ("request / flow", "async / reply / optional", "both ways", "must not exist"). The AST's diagram gains
+`legendText`, an object of the styles named; an empty text names nothing; a later line's text for a style replaces an earlier
+one. A style that no edge uses is still left out of the key. Any other word after `legend` keeps the line a node named
+`legend`, as before. When every group of the diagram is drawn with a line of its own (a pack's group kind, D92), the key
+leaves out its `boundary` item: each such group's label and line already say what it is.
 
 ### F.8 Numerals
 Model-spec text only; no grammar change.

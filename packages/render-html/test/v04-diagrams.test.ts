@@ -56,6 +56,16 @@ test('legend: the key lists each node kind drawn differently (D86), focus, the b
   assert.match(html, /<\/svg><\/div><\/div><\/div><div class="dg-key"/, 'key sits below the drawings, inside the figure');
 });
 
+test('legend (D93): named styles replace the general words; groups with their own line need no boundary swatch', async () => {
+  const src =
+    'diagram d dir=LR\nd: a "A"\nd: b "B"\nd: c "C"\nd: a -> b\nd: c --> b\nd: group g "Region" a, b\nd: legend solid="request path" dashed="deploy <path>"\n';
+  const html = await frag(src, true);
+  assert.deepEqual(keyTexts(html), ['boundary', 'request path', 'deploy &lt;path&gt;']);
+  const owned = parse(src);
+  (owned.blocks[0] as DiagramBlock).groups[0].line = { stroke: '#00A4A6', dash: '3 3' };
+  assert.deepEqual(keyTexts(await render(owned, { fragment: true })), ['request path', 'deploy &lt;path&gt;']);
+});
+
 test("legend: swatches are text-free svgs drawn with the diagram's own shapes, no markers, no scripts", async () => {
   const key = keyOf(await frag(KINDS, true));
   const sws = [...key.matchAll(/<svg class="dgk-sw"[^>]*>[\s\S]*?<\/svg>/g)].map((m) => m[0]);
