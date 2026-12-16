@@ -1,5 +1,9 @@
 # Changelog
 
+## <small>0.2.18 (2026-12-16)</small>
+
+* feat(diagram): name what each arrow style means in a legend (#66) ([aa3446e](https://github.com/lede-lang/lede/commit/aa3446e)), closes [#66](https://github.com/lede-lang/lede/issues/66)
+
 ## <small>0.2.17 (2026-12-13)</small>
 
 * feat: icons on diagram nodes and groups (--icons), icon-set packs (--pack) and kind= on a group (#64 ([be97b19](https://github.com/lede-lang/lede/commit/be97b19)), closes [#64](https://github.com/lede-lang/lede/issues/64)
