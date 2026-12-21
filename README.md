@@ -1,4 +1,9 @@
-# Lede
+# Lede: the page format AI agents write instead of HTML
+
+[![CI](https://github.com/lede-lang/lede/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/lede-lang/lede/actions/workflows/ci.yml)
+[![npm](https://img.shields.io/npm/v/%40lede-lang%2Fcli?label=%40lede-lang%2Fcli)](https://www.npmjs.com/package/@lede-lang/cli)
+[![Release](https://img.shields.io/github/v/release/lede-lang/lede)](https://github.com/lede-lang/lede/releases/latest)
+[![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
 
 Ask a model for a report or a dashboard and it writes thousands of tokens of HTML and CSS that you pay for, wait for and
 cannot easily review, while Markdown is cheap but cannot draw a chart or a diagram. Lede (lede-lang) is the line format the
@@ -36,6 +41,37 @@ aws: group vpc "VPC 10.20.0.0/16" api, db
 
 The top of [`examples/kitchen-sink.lede`](examples/kitchen-sink.lede) built by `lede build`, in your GitHub theme.
 [See it live, with every other example.](https://lede-lang.github.io/lede/kitchen-sink.html)
+
+## Quick start
+
+In Claude Code, add the skill (every other host is under [Install the skill](#install-the-skill)):
+
+```text
+/plugin marketplace add lede-lang/lede
+/plugin install lede@lede
+```
+
+Install the compiler the skill runs. It needs Node 22.12 or later:
+
+```sh
+npm install -g @lede-lang/cli
+```
+
+Then ask for a page in plain words:
+
+```text
+Write a Lede page that reviews last week's incidents: metric tiles, a table of events and a chart of time to recovery.
+```
+
+The agent writes a `.lede` file, checks it with `lede check` and compiles it to one HTML file you can open, email or host.
+Other requests that suit it:
+
+- "Turn `results.csv` into a dashboard page with the three charts that matter."
+- "Draw the architecture of this repository as a Lede diagram, with a short note on each service."
+- "Compare these two vendors on one page I can read on my phone."
+
+No agent needed: save the source above as `page.lede` and run `lede build page.lede -o page.html`, or paste it into the
+[playground](https://ledelang.dev/).
 
 > **Status:** pre-release (0.x), on npm as `@lede-lang/cli`, `@lede-lang/html` and `@lede-lang/core` (install, below). Rendering and
 > flags will change. The grammar is pinned by the conformance suite and is to be frozen as spec 1.0 on its own track (D83);
@@ -196,13 +232,31 @@ and no network ([demos/exfil/README.md](demos/exfil/README.md)).
 Results land in `bench/results/`; `DECISIONS.md` records the method and the numbers of each round (D12 to D18, D27 to D38), and D50 restates the
 cost, time and context figures with each writer's own tokenizer.
 
+## Compared with HTML and Markdown
+
+| | Lede | HTML written by the model | Markdown |
+|---|---|---|---|
+| Mean output tokens per page, Opus 5.5 | 713 | 5,068 | not measured |
+| Charts and diagrams | a line per chart, a few per diagram | hand-written SVG or a script | none built in; Mermaid where the host draws it |
+| Layout, dark theme, phone view | the compiler's | the model's, new each time | the viewer's |
+| Script in the page | none by default | whatever the model writes | depends on the viewer |
+| Exact control of the design | no | yes | no |
+
+The token ratio depends on the writer: 7.1 times fewer for Opus 5.5, 7.2 for Sonnet 5.5 and 4.6 for Haiku 5.5 (D50). HTML from a larger
+model usually still looks better: a blind judge rated Lede at least as good in 60.0% of pairs for Haiku, 21.7% for Opus and 10.0% for
+Sonnet (D37).
+
 ## When not to use Lede
 
 Lede suits a model writing a page for people. For brand-exact design, interactive apps, fixed-structure reports, content that must render on
 GitHub, and the safety limits (a link still needs a click, and four flags change the policy), and for what a service that renders other people's
 pages should do, see [docs/when-not-to-use.md](docs/when-not-to-use.md).
 
-## Contributing
+## Contributing and support
+
+- Questions and ideas: [Discussions](https://github.com/lede-lang/lede/discussions).
+- Bugs, and pages you could not write: [issues](https://github.com/lede-lang/lede/issues/new/choose).
+- If Lede saves you time, you can sponsor the work with the Sponsor button at the top of the repository.
 
 Read [CONTRIBUTING.md](CONTRIBUTING.md) first; it covers the tests, the documents that must stay in step and the commit format.
 Everyone taking part follows the [Code of Conduct](CODE_OF_CONDUCT.md). Report a vulnerability through [SECURITY.md](SECURITY.md).
