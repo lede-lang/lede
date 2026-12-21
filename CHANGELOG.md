@@ -1,5 +1,10 @@
 # Changelog
 
+## <small>0.2.19 (2026-12-21)</small>
+
+* docs: make the repository easier to find and to start with ([a625db8](https://github.com/lede-lang/lede/commit/a625db8))
+* style: format CITATION.cff with oxfmt ([a625db8](https://github.com/lede-lang/lede/commit/a625db8))
+
 ## <small>0.2.18 (2026-12-16)</small>
 
 * feat(diagram): name what each arrow style means in a legend (#66) ([aa3446e](https://github.com/lede-lang/lede/commit/aa3446e)), closes [#66](https://github.com/lede-lang/lede/issues/66)
