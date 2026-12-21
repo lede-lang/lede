@@ -1,13 +1,13 @@
 cff-version: 1.2.0
-message: "If you use this software, please cite it as below."
+message: 'If you use this software, please cite it as below.'
 type: software
-title: "Lede"
-abstract: "A line-oriented page format that AI models write instead of HTML. It compiles to one self-contained HTML page with charts, diagrams, light and dark themes and a phone layout, and no script by default."
+title: 'Lede'
+abstract: 'A line-oriented page format that AI models write instead of HTML. It compiles to one self-contained HTML page with charts, diagrams, light and dark themes and a phone layout, and no script by default.'
 authors:
   - given-names: Andrew
     family-names: Chemis
-repository-code: "https://github.com/lede-lang/lede"
-url: "https://ledelang.dev"
+repository-code: 'https://github.com/lede-lang/lede'
+url: 'https://ledelang.dev'
 license: Apache-2.0
 keywords:
   - lede
