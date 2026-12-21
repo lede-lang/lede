@@ -7,6 +7,7 @@ By taking part you agree to the [Code of Conduct](CODE_OF_CONDUCT.md). Report a 
 
 ## Before you start
 
+- A question or a loose idea: start a [discussion](https://github.com/lede-lang/lede/discussions).
 - A bug, a page that compiles wrong or a diagnostic that misleads: open an issue with the `.lede` source and the output.
 - A new word, block or option: open an issue first. The model reference is capped (D35, D55), so a word is added only if the
   reference still fits and a benchmark round shows models use it. [DECISIONS.md](DECISIONS.md) records how earlier words were
