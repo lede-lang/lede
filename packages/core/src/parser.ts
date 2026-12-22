@@ -32,6 +32,7 @@ import type {
   ToggleBlock,
 } from './ast.ts';
 import {
+  inlineTableStart,
   cellNum,
   num,
   parseCsvFile,
@@ -143,6 +144,19 @@ export const NOTE_KINDS: ReadonlyMap<string, 'good' | 'info'> = new Map([
 const NOTE_KIND_RE = new RegExp(`^(${[...NOTE_KINDS.keys()].join('|')}):\\s*(\\S.*)$`, 'i');
 /** A donut draws this many named slices; the rows after them fold into one `Other` (D89). */
 export const DONUT_SLICES = 8;
+
+/** `DATA.column`, as a kpi's `=` reference and its `spark=` write it. */
+const DATA_REF = /^([A-Za-z_][\w-]*)\.(.+)$/;
+
+/** The entries of a comma list, trimmed, without the empty ones. */
+const commaList = (s: string): string[] =>
+  s
+    .split(',')
+    .map((v) => v.trim())
+    .filter(Boolean);
+
+/** What follows a node id that starts an edge: an arrow, or a comma before the next id. A statement word before one is a node's id. */
+const EDGE_NEXT = /^(?:<->|-->|->|-x->|-x-\s|,)/;
 const CHART_KINDS: ChartKind[] = ['line', 'area', 'bar', 'hbar', 'range', 'donut'];
 /**
  * A keyword, or `html` (a line starting `html:` is a raw block): no decision or diagram may take it as a name. `decision` is not one:
@@ -1375,14 +1389,7 @@ export class LedeParser {
       this.diag('error', 'question-syntax', `toggle ${name} needs text after the |: \`${usage}\``, L, col, { word: 'toggle' });
       return;
     }
-    const needs = [
-      ...new Set(
-        (o.kv.needs ?? '')
-          .split(',')
-          .map((n) => n.trim())
-          .filter(Boolean),
-      ),
-    ];
+    const needs = [...new Set(commaList(o.kv.needs ?? ''))];
     const block: ToggleBlock = { type: 'toggle', name, text, on: o.flags[0] === 'on', ...(needs.length ? { needs } : {}), line: L };
     this.register(block, col);
   }
@@ -1856,15 +1863,36 @@ export class LedeParser {
     return d;
   }
 
-  private requireCol(d: DataSet, c: string, col: number): boolean {
-    if (findCol(d, c) !== null) return true;
+  /** The column `c` names, as the data spells it; null once it is reported missing. */
+  private requireCol(d: DataSet, c: string, col: number): string | null {
+    const found = findCol(d, c);
+    if (found !== null) return found;
     const guess = suggestColumn(d.columns, c);
     const hint = guess ? `; did you mean ${guess}?` : '; name one of them';
     this.diag('error', 'unknown-column', `${d.name} has no column ${c} (columns: ${d.columns.join(', ')})${hint}`, this.lineNo, col, {
       column: c,
       columns: d.columns,
     });
-    return false;
+    return null;
+  }
+
+  /** `requireCol` for a list of names: null at the first that is missing. */
+  private requireCols(d: DataSet, names: string[], col: number): string[] | null {
+    const out: string[] = [];
+    for (const n of names) {
+      const c = this.requireCol(d, n, col);
+      if (c === null) return null;
+      out.push(c);
+    }
+    return out;
+  }
+
+  /** A numeric chart option (`min=`, `max=`); null when it is absent or was reported. */
+  private numberOpt(o: Opts, k: string, col: number): number | null {
+    if (o.kv[k] === undefined) return null;
+    const v = num(o.kv[k]);
+    if (v === null) this.diag('error', 'chart-option', `${k}= must be a number`, this.lineNo, col);
+    return v;
   }
 
   private chartLine(rest: string, col: number): void {
@@ -1889,17 +1917,13 @@ export class LedeParser {
     }
     const o = parseOpts(optStr, ['stack', 'labels'], ['x', 'y', 'focus']);
     this.strayOptions('chart', o, [...o.words, ...o.quoted], col);
-    const xRaw = o.kv.x ?? d.columns[0];
-    if (!this.requireCol(d, xRaw, col)) return;
-    const x = findCol(d, xRaw)!;
+    const x = this.requireCol(d, o.kv.x ?? d.columns[0], col);
+    if (x === null) return;
     let y: string[];
     if (o.kv.y) {
-      y = o.kv.y
-        .split(',')
-        .map((v) => v.trim())
-        .filter(Boolean);
-      if (!y.every((c) => this.requireCol(d, c, col))) return;
-      y = y.map((c) => findCol(d, c)!);
+      const named = this.requireCols(d, commaList(o.kv.y), col);
+      if (!named) return;
+      y = named;
     } else {
       y = d.columns.filter((c) => c !== x && d.rows.some((r) => num(r[d.columns.indexOf(c)]) !== null));
       if (y.length === 0) {
@@ -1921,12 +1945,7 @@ export class LedeParser {
           col,
         );
     }
-    const n = (k: string): number | null => {
-      if (o.kv[k] === undefined) return null;
-      const v = num(o.kv[k]);
-      if (v === null) this.diag('error', 'chart-option', `${k}= must be a number`, L, col);
-      return v;
-    };
+    const n = (k: string) => this.numberOpt(o, k, col);
     if (o.kv.focus && findCol(d, o.kv.focus)) o.kv.focus = findCol(d, o.kv.focus)!;
     // focus names a series, or (for a single emphasized bar or point) one value of the x column.
     if (o.kv.focus && !y.includes(o.kv.focus) && !d.rows.some((r) => r[d.columns.indexOf(x)] === o.kv.focus)) {
@@ -2044,14 +2063,10 @@ export class LedeParser {
       const hint = k === 'labels=' ? '; write the bare word labels to print shares' : '';
       this.diag('warning', 'chart-option', `${k} is not used on a donut; ignored${hint}`, L, col);
     }
-    const xRaw = o.kv.x ?? d.columns[0];
-    if (!this.requireCol(d, xRaw, col)) return;
-    const x = findCol(d, xRaw)!;
+    const x = this.requireCol(d, o.kv.x ?? d.columns[0], col);
+    if (x === null) return;
     let y: string;
-    const named = (o.kv.y ?? '')
-      .split(',')
-      .map((v) => v.trim())
-      .filter(Boolean);
+    const named = commaList(o.kv.y ?? '');
     if (named.length > 0) {
       if (!named.every((c) => this.requireCol(d, c, col))) return;
       y = findCol(d, named[0])!;
@@ -2072,6 +2087,10 @@ export class LedeParser {
       y = first;
     }
     const yi = d.columns.indexOf(y);
+    const focus = o.kv.focus ?? null;
+    const at = focus === null ? -1 : d.rows.findIndex((r) => r[d.columns.indexOf(x)] === focus);
+    /** The slice `focus` names: a row with an empty cell is no slice, so it is not the row's index. */
+    let focused = -1;
     let slices = 0;
     for (const [i, r] of d.rows.entries()) {
       const cell = (r[yi] ?? '').trim();
@@ -2088,6 +2107,7 @@ export class LedeParser {
         );
         return;
       }
+      if (i === at) focused = slices;
       slices++;
     }
     if (slices > DONUT_SLICES) {
@@ -2101,10 +2121,11 @@ export class LedeParser {
         { kind: 'folded', folded },
       );
     }
-    const focus = o.kv.focus ?? null;
-    const at = focus === null ? -1 : d.rows.findIndex((r) => r[d.columns.indexOf(x)] === focus);
     if (focus !== null && at < 0) this.diag('warning', 'chart-option', `focus=${focus} is not a value of ${x}`, L, col);
-    else if (at >= DONUT_SLICES) this.diag('warning', 'chart-option', `focus=${focus} is folded into Other, so nothing is focused`, L, col);
+    else if (focus !== null && focused < 0)
+      this.diag('warning', 'chart-option', `focus=${focus} has no value of ${y}, so nothing is focused`, L, col);
+    else if (focused >= DONUT_SLICES)
+      this.diag('warning', 'chart-option', `focus=${focus} is folded into Other, so nothing is focused`, L, col);
     this.emit({
       type: 'chart',
       kind: 'donut',
@@ -2132,16 +2153,15 @@ export class LedeParser {
     const L = this.lineNo;
     const o = parseOpts(optStr, ['stack', 'labels'], ['x', 'from', 'to', 'at', 'focus']);
     this.strayOptions('chart', o, [...o.words, ...o.quoted], col);
-    const xRaw = o.kv.x ?? d.columns[0];
-    if (!this.requireCol(d, xRaw, col)) return;
-    const x = findCol(d, xRaw)!;
+    const x = this.requireCol(d, o.kv.x ?? d.columns[0], col);
+    if (x === null) return;
     if (!o.kv.from || !o.kv.to) {
       this.diag('error', 'unknown-column', `chart range needs from=col and to=col (columns of ${d.name}: ${d.columns.join(', ')})`, L, col);
       return;
     }
-    const named = [o.kv.from, o.kv.to, ...(o.kv.at ? [o.kv.at] : [])];
-    if (!named.every((c) => this.requireCol(d, c, col))) return;
-    const [from, to, at] = named.map((c) => findCol(d, c)!);
+    const named = this.requireCols(d, [o.kv.from, o.kv.to, ...(o.kv.at ? [o.kv.at] : [])], col);
+    if (!named) return;
+    const [from, to, at] = named;
     // Every non-empty from/to/at cell must be a number, or every one an ISO date.
     const kindOf = (v: string): 'number' | 'date' | null =>
       ISO_DATE.test(v) && !Number.isNaN(Date.parse(`${v}T00:00:00Z`)) ? 'date' : num(v) !== null ? 'number' : null;
@@ -2197,10 +2217,7 @@ export class LedeParser {
     // bands=a,b,c: threshold ticks, as written, of the axis kind; at most 4.
     let bands: string[] = [];
     if (o.kv.bands !== undefined) {
-      for (const v of o.kv.bands
-        .split(',')
-        .map((b) => b.trim())
-        .filter(Boolean)) {
+      for (const v of commaList(o.kv.bands)) {
         if (kindOf(v) === kind) bands.push(v);
         else
           this.diag(
@@ -2217,14 +2234,9 @@ export class LedeParser {
       }
     }
     const n = (k: string): number | null => {
-      if (o.kv[k] === undefined) return null;
-      if (kind === 'date') {
-        this.diag('warning', 'chart-option', `${k}= is not used on a date range; ignored`, L, col);
-        return null;
-      }
-      const v = num(o.kv[k]);
-      if (v === null) this.diag('error', 'chart-option', `${k}= must be a number`, L, col);
-      return v;
+      if (kind !== 'date' || o.kv[k] === undefined) return this.numberOpt(o, k, col);
+      this.diag('warning', 'chart-option', `${k}= is not used on a date range; ignored`, L, col);
+      return null;
     };
     if (tokens(optStr).some((k) => k.key === 'mark'))
       this.diag('warning', 'chart-option', 'mark= applies to line, area and bar charts; ignored on range', L, col);
@@ -2259,14 +2271,14 @@ export class LedeParser {
   private tableLine(rest: string, col: number): void {
     const L = this.lineNo;
     // Anonymous inline table: `table [opts] = h,h; v,v`, or with a pipe header (D80) `table [opts] = h | h | h`
-    const eq = /(^|\s)=(\s|$)/.exec(rest);
+    const eq = inlineTableStart(rest);
     let d: DataSet | null;
     let optStr: string;
     if (eq) {
       optStr = rest.slice(0, eq.index);
-      const body = rest.slice(eq.index + eq[0].length);
+      const body = rest.slice(eq.end);
       const name = `_table${++this.anon}`;
-      const bodyCol = col + eq.index + eq[0].length;
+      const bodyCol = col + eq.end;
       // A header with a pipe separator outside double quotes is a pipe header: it is split at the pipes and nowhere else. A `;`
       // outside quotes ends a CSV header row, so where the line reads as a CSV table without an error (`= Key,Meaning; a | b,either`)
       // it stays the CSV table it always was; one that would not (`= Plan | Cost; USD | Note`) was an error before pipe headers.
@@ -2346,19 +2358,15 @@ export class LedeParser {
     this.openQuotes('table', o, col);
     let cols: string[] | null = null;
     if (o.kv.cols) {
-      cols = o.kv.cols
-        .split(',')
-        .map((c) => c.trim())
-        .filter(Boolean);
-      if (!cols.every((c) => this.requireCol(d, c, col))) return null;
-      cols = cols.map((c) => findCol(d, c)!);
+      cols = this.requireCols(d, commaList(o.kv.cols), col);
+      if (!cols) return null;
     }
     let sort: TableBlock['sort'] = null;
     if (o.kv.sort) {
       const desc = o.kv.sort.startsWith('-');
-      const c = o.kv.sort.replace(/^[-+]/, '');
-      if (!this.requireCol(d, c, col)) return null;
-      sort = { col: findCol(d, c)!, desc };
+      const c = this.requireCol(d, o.kv.sort.replace(/^[-+]/, ''), col);
+      if (c === null) return null;
+      sort = { col: c, desc };
     }
     // heat / heat=a,b tints numeric cells by rank; bar=a,b draws a proportional bar behind a column's numbers.
     // A column that does not exist is an error; one that is not numeric is ignored with a warning.
@@ -2367,18 +2375,13 @@ export class LedeParser {
       return d.rows.some((r) => cellNum(r[i]) !== null) && d.rows.every((r) => r[i] === '' || cellNum(r[i]) !== null);
     };
     const pickCols = (list: string): string[] | null => {
-      const named = list
-        .split(',')
-        .map((c) => c.trim())
-        .filter(Boolean);
-      if (!named.every((c) => this.requireCol(d, c, col))) return null;
-      return named
-        .map((c) => findCol(d, c)!)
-        .filter((c) => {
-          if (numericCol(c)) return true;
-          this.diag('warning', 'table-option', `${c} is not a numeric column; it is ignored`, L, col);
-          return false;
-        });
+      const named = this.requireCols(d, commaList(list), col);
+      if (!named) return null;
+      return named.filter((c) => {
+        if (numericCol(c)) return true;
+        this.diag('warning', 'table-option', `${c} is not a numeric column; it is ignored`, L, col);
+        return false;
+      });
     };
     let heat: TableBlock['heat'];
     if (o.kv.heat !== undefined) {
@@ -2446,9 +2449,9 @@ export class LedeParser {
     if (!label || !value) this.diag('error', 'kpi-syntax', 'kpi needs a label and a value', L, col);
     const tone = /^(good|bad|neutral)$/.test(extra) ? (extra as Kpi['tone']) : null;
     const ref = value.startsWith('=') ? value.slice(1).trim() : null;
+    const m = ref ? DATA_REF.exec(ref) : null;
+    const d = m ? dataSet(this.doc, m[1]) : undefined;
     if (ref) {
-      const m = /^([A-Za-z_][\w-]*)\.(.+)$/.exec(ref);
-      const d = m ? dataSet(this.doc, m[1]) : undefined;
       if (!m) this.diag('error', 'kpi-ref', `kpi reference must be =data.column, got =${ref}`, L, col);
       else if (!d) this.requireData(m[1], col);
       else this.requireCol(d, m[2], col);
@@ -2457,8 +2460,6 @@ export class LedeParser {
       // The bar needs a percent or a number from 0 to 100. A reference is checked against the rows so far.
       let v = value;
       if (ref) {
-        const m = /^([A-Za-z_][\w-]*)\.(.+)$/.exec(ref);
-        const d = m ? dataSet(this.doc, m[1]) : undefined;
         const c = d && m ? findCol(d, m[2]) : null;
         v = d && c ? (d.rows.map((r) => r[d.columns.indexOf(c)]).findLast((x) => x !== '') ?? '') : '';
       }
@@ -2506,7 +2507,7 @@ export class LedeParser {
       this.diag('warning', 'kpi-spark', `spark=${raw}: ${why}; the tile is drawn without it`, this.lineNo, col, { data, column });
       return undefined;
     };
-    const m = /^([A-Za-z_][\w-]*)\.(.+)$/.exec(raw);
+    const m = DATA_REF.exec(raw);
     if (!m) return warn('', raw, 'write spark=DATA.column, the data and the column that holds the numbers');
     const d = dataSet(this.doc, m[1]);
     if (!d) return warn(m[1], m[2], `no data named ${m[1]} is declared above this line`);
@@ -2882,18 +2883,16 @@ export class LedeParser {
     // these words and then an arrow or a comma is still an edge from a participant of that name.
     if (d.kind === 'sequence') {
       const bm = /^(alt|opt|else|end)(?:\s+(.*))?$/.exec(s);
-      if (bm && !/^(<->|-->|->|,)/.test(bm[2] ?? '')) {
+      if (bm && !EDGE_NEXT.test(bm[2] ?? '')) {
         return this.frameLine(d, bm[1] as 'alt' | 'opt' | 'else' | 'end', (bm[2] ?? '').trim(), col);
       }
     }
 
     // note a[, b] : text   (sequence)
-    const nm = /^note\s+([^:]+):\s*(.*)$/.exec(s);
-    if (nm) {
-      const over = nm[1]
-        .split(',')
-        .map((x) => x.trim())
-        .filter(Boolean);
+    // `note -> store : saves` is an edge of a node named `note`, and in a flow diagram `note db "Release: 1.0"` is a node.
+    const nm = (d.kind === 'sequence' ? /^note\s+([^:]+):\s*(.*)$/ : /^note\s+([^:"]+):\s*(.*)$/).exec(s);
+    if (nm && !EDGE_NEXT.test(nm[1])) {
+      const over = commaList(nm[1]);
       if (!over.every((x) => ID.test(x))) {
         this.diag('error', 'diagram-syntax', 'note needs `note id : text`', L, col);
         return false;
@@ -2906,7 +2905,7 @@ export class LedeParser {
     }
 
     // group [id] "Label" [kind=word] a, b, c
-    if (/^group(\s|$)/.test(s)) {
+    if (/^group(\s|$)/.test(s) && !EDGE_NEXT.test(s.slice(5).trim())) {
       const body = s.slice(5).trim();
       let id: string | null = null;
       let i = 0;
@@ -3425,7 +3424,7 @@ export function resolve(doc: LedeDocument): void {
 /** Fill a `=data.column` kpi from the data. Returns the data set and the column when the set no longer has that column. */
 function resolveKpi(doc: LedeDocument, k: Kpi): { d: DataSet; column: string } | null {
   if (!k.ref) return null;
-  const m = /^([A-Za-z_][\w-]*)\.(.+)$/.exec(k.ref);
+  const m = DATA_REF.exec(k.ref);
   const d = m && dataSet(doc, m[1]);
   if (!m || !d) return null;
   const cname = findCol(d, m[2]);

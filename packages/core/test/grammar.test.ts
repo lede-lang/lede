@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { LedeStream, parse, type ChartBlock, type DiagramBlock, type ListBlock } from '../src/index.ts';
+import { LedeStream, fix, parse, type ChartBlock, type DiagramBlock, type ListBlock } from '../src/index.ts';
 import { compile } from '../../render-html/src/index.ts';
 
 const codes = (src: string) => parse(src).diagnostics.map((d) => `${d.severity}:${d.code}@${d.line}`);
@@ -309,4 +309,55 @@ test('the HTML renderer accepts the new nodes without throwing and escapes their
   assert.doesNotMatch(html, /<img\b/);
   assert.doesNotMatch(html, /<b>boom/);
   assert.doesNotMatch(html, /<[a-z][^>]*\son\w+=/i);
+});
+
+test('a node named note or group can start an edge, and note can take a label with a colon', () => {
+  const d = parse('diagram f\nf: note -> store : saves\nf: group -x-> store\nf: note "Release: 1.0"\nf: group "Box" store, note\n');
+  assert.deepEqual(d.diagnostics, []);
+  const f = d.blocks[0] as DiagramBlock;
+  assert.deepEqual(
+    f.edges.map((e) => [e.from, e.to, e.label]),
+    [
+      ['note', 'store', 'saves'],
+      ['group', 'store', ''],
+    ],
+  );
+  assert.equal(f.nodes.find((n) => n.id === 'note')?.label, 'Release: 1.0');
+  assert.deepEqual(f.groups[0].members, ['store', 'note']);
+  assert.equal(diagram('s: a -> b\ns: note a, b : both').notes.length, 1);
+});
+
+test('a note word before a quoted label with a colon is a node, with or without an option between them', () => {
+  assert.deepEqual(parse('diagram f\nf: note kind=db "Release: 1.0"\nf: note -> b\n').diagnostics, []);
+});
+
+test('a note in a sequence diagram whose text is quoted before the colon is still an error', () => {
+  for (const line of ['note a "hey: x"', 'note "a": hello'])
+    assert.deepEqual(
+      parse(`diagram s sequence\ns: a -> b : hi\ns: ${line}\n`).diagnostics.map((d) => d.code),
+      ['diagram-syntax'],
+      line,
+    );
+});
+
+test('inch marks in an option and in the rows leave an inline table an inline table', () => {
+  const d = parse('table title=5" = Size,Qty; 12",3\n');
+  assert.deepEqual(Object.values(d.data)[0].rows, [['12"', '3']]);
+});
+
+test('an = inside a quoted table option is text, not the start of inline rows', () => {
+  const src = 'data runs = m,a; x,1\ntable runs title="Cost = price x units" sort=-a\n';
+  const d = parse(src);
+  assert.deepEqual(d.diagnostics, []);
+  assert.partialDeepStrictEqual(d.blocks[1], { type: 'table', data: 'runs', title: 'Cost = price x units' });
+  assert.equal(fix(src).src, src);
+  const inline = parse('table title="a = b" = m,a; x,1; y,"p = q"\n');
+  assert.deepEqual(inline.diagnostics, []);
+  assert.partialDeepStrictEqual(inline.blocks[0], { title: 'a = b' });
+  assert.deepEqual(Object.values(inline.data)[0].rows, [
+    ['x', '1'],
+    ['y', 'p = q'],
+  ]);
+  // A quote that never closes leaves the line what it was: an inline table.
+  assert.equal(Object.values(parse('table title="a = m,n; x,1\n').data)[0].columns.length, 2);
 });

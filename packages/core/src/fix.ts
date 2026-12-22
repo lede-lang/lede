@@ -1,8 +1,8 @@
 // Mechanical repairs for the slips writers actually make, driven by the compiler's own diagnostics.
 // A fix is applied only when it is unambiguous or a labelled guess, and only when it leaves the page better than it found it.
-import type { Diagnostic } from './ast.ts';
+import type { Diagnostic, LedeDocument } from './ast.ts';
 import { mergeThousands, parse, PERCENT, suggestColumn, TABLE_OPTIONS, type ParseOptions } from './parser.ts';
-import { num, parseInlineCsv } from './lex.ts';
+import { inlineTableStart, num, parseInlineCsv } from './lex.ts';
 
 export interface AppliedFix {
   line: number;
@@ -61,11 +61,16 @@ function fixLines(src: string, opts: ParseOptions): FixResult {
   const applied: AppliedFix[] = [];
   let doc = parse(src, opts);
   for (let pass = 0; pass < MAX_PASSES; pass++) {
+    const made = applied.length;
+    for (const code of new Set(doc.diagnostics.map((d) => d.code))) {
+      const all = repairAll(code, src, doc, opts);
+      if (!all) continue;
+      ({ src, doc } = all);
+      applied.push(...all.applied);
+    }
     let lines = src.split('\n');
     const touched = new Set<number>();
-    const made = applied.length;
-    const found = doc.diagnostics;
-    for (const d of found) {
+    for (const d of doc.diagnostics) {
       if (touched.has(d.line)) continue; // a later pass picks the rest up from fresh columns
       const edit = repair(d, lines);
       if (!edit || [...edit.lines.keys()].some((l) => touched.has(l))) continue;
@@ -83,6 +88,40 @@ function fixLines(src: string, opts: ParseOptions): FixResult {
     if (applied.length === made) break;
   }
   return { src, applied, remaining: doc.diagnostics };
+}
+
+/**
+ * Every repair of one kind at once, for one parse instead of one each (a page with 1,600 slips took seconds). It stands only when it
+ * is plainly what one at a time would have made: no repair of a kind cures another of that kind, a guess is left to be tried alone,
+ * each repaired line lost its diagnostic, and nothing new was reported. Otherwise null.
+ */
+function repairAll(
+  code: string,
+  before: string,
+  was: LedeDocument,
+  opts: ParseOptions,
+): { src: string; doc: LedeDocument; applied: AppliedFix[] } | null {
+  const lines = before.split('\n');
+  const touched = new Set<number>();
+  const applied: AppliedFix[] = [];
+  for (const d of was.diagnostics) {
+    if (d.code !== code || touched.has(d.line)) continue;
+    const edit = repair(d, lines);
+    if (!edit || edit.guess || [...edit.lines.keys()].some((l) => touched.has(l))) continue;
+    for (const [l, text] of edit.lines) {
+      lines[l - 1] = text;
+      touched.add(l);
+    }
+    applied.push({ line: d.line, code: d.code, note: edit.note, guess: edit.guess });
+  }
+  if (applied.length < 2) return null;
+  const src = lines.join('\n');
+  const doc = parse(src, opts);
+  const same = (d: Diagnostic) => `${d.severity}|${d.code}|${d.line}|${d.message}`;
+  const known = new Set(was.diagnostics.map(same));
+  const left = new Set(doc.diagnostics.filter((d) => d.code === code).map((d) => d.line));
+  const clean = doc.diagnostics.every((d) => known.has(same(d))) && applied.every((a) => !left.has(a.line));
+  return clean ? { src, doc, applied } : null;
 }
 
 function repair(d: Diagnostic, lines: string[]): Edit | null {
@@ -168,9 +207,9 @@ function rowLine(text: string): RowLine | null {
   if (data) return { prefix: data[1], op: data[2], body: data[3] };
   const kw = /^\s*table(?=\s)/.exec(text);
   if (!kw) return null;
-  const eq = /(^|\s)=(\s|$)/.exec(text.slice(kw[0].length));
+  const eq = inlineTableStart(text.slice(kw[0].length));
   if (!eq) return null;
-  const cut = kw[0].length + eq.index + eq[0].length;
+  const cut = kw[0].length + eq.end;
   return { prefix: text.slice(0, cut), op: '=', body: text.slice(cut) };
 }
 
@@ -213,8 +252,9 @@ function numericColumns(d: Diagnostic, lines: string[], want: number, skip: (lin
   };
   if (typeof name === 'string' && !name.startsWith('_table')) {
     const add = new RegExp(`^\\s*data\\s+${esc(name)}\\s*\\+=`);
+    const def = dataDef(name);
     lines.forEach((l, k) => {
-      if (dataDef(name).test(l)) take(k + 1, 1);
+      if (def.test(l)) take(k + 1, 1);
       else if (add.test(l)) take(k + 1, 0);
     });
   } else take(d.line, 1); // an inline table lives on its own line
@@ -295,7 +335,7 @@ function joinCommas(row: string[], want: number, numeric: boolean[], text: strin
 function headerThousands(d: Diagnostic, lines: string[], rowFields: number): Edit | null {
   const name = d.detail?.name;
   if (typeof name !== 'string') return null;
-  const isDef = (l: string) => dataDef(name).test(l) || (name.startsWith('_table') && /^\s*table\b.*(^|\s)=(\s|$)/.test(l));
+  const isDef = (l: string) => dataDef(name).test(l) || (name.startsWith('_table') && rowLine(l)?.prefix.trimStart().startsWith('table'));
   let defAt = d.line;
   if (!isDef(lines[defAt - 1])) {
     defAt = -1;
@@ -403,7 +443,7 @@ function gridToCards(d: Diagnostic, lines: string[]): Edit | null {
  */
 function inlineTableName(d: Diagnostic, lines: string[]): Edit | null {
   const m = /^(\s*table)\s+([A-Za-z_][\w-]*)(?=\s)(.*)$/.exec(lines[d.line - 1]);
-  if (!m || TABLE_OPTIONS.includes(m[2]) || !/(^|\s)=(\s|$)/.test(m[3])) return null;
+  if (!m || TABLE_OPTIONS.includes(m[2]) || !inlineTableStart(m[3])) return null;
   const used = new RegExp(`^\\s*(data|chart|table|kpi|diagram)\\b.*\\b${esc(m[2])}\\b`);
   if (lines.some((l, k) => k !== d.line - 1 && used.test(l))) return null;
   return one(d.line, `${m[1]}${m[3]}`, `dropped "${m[2]}": an inline table has no name`, false);

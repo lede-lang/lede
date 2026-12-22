@@ -100,9 +100,9 @@
     "artifact": "cfb9e0e900274ac7d863814ad7436aa4335cc6610319a0333e5d8aeae7db6eda"
   },
   "bench/article/r3/as-written/r3-09.lede": {
-    "ordinary": "15834357ce82f7084d7ad83af2764f10676fc8b70f04e1b0f2d1ac3d70c4a305",
-    "fragment": "20a24f0e79fba7eec231e821143f43f4af65956565156a655a5164688c537310",
-    "artifact": "d650e5a2a05af5103aba3c96240ae0c9c58c346b5f4cfcae25a65eaf8297e424"
+    "ordinary": "e59cdea083b3591a60f1c99fdec0fc6c123a351b14debeedb0000e998ec5a766",
+    "fragment": "ba6b9a6f13ee2083980d78d362368529be06ab2b7089c1c50317b247c138c398",
+    "artifact": "ec445fe356e578aa9ab83e22eee75b81c274def28dd3871cb9c74b77767d72e4"
   },
   "bench/article/r3/as-written/r3-10.lede": {
     "ordinary": "2bc3ba2e8bb7cca5eb406f5c136d02b57e448558bb680da01852610cb43e4f2c",
@@ -1169,9 +1169,9 @@
     "artifact": "5fb70c80169fa114e8f524a7c66c45794b58290f3cda3205f427c4b079718b94"
   },
   "conformance/errors/e47-chart-range.lede": {
-    "ordinary": "b6c8f16ce53021972c85d6506c8478425d5b2001f987a9c85d768c557256e4e0",
-    "fragment": "7e61c7830817890b23293668d8a954ad69acbfaa7917fda82654e67c38d32ea3",
-    "artifact": "d91e7a1f4a3b0513e3cf56ddf3097ec3af6926c68daa0e3812cb1d952e7a8131"
+    "ordinary": "393cc97442f7a5d9a16475225ca3815b23fec643da0cdab76bec84f3e55b6732",
+    "fragment": "81b3ccdf3af2648b1282b4345dd1f310d9de5e4a3c7a1e3274b224ed1ccdbd9a",
+    "artifact": "8da904b3f7124566996229ad6a7c1b1311d3021a359df36ff64cc8ef7a644366"
   },
   "conformance/errors/e48-data-redefined-columns.lede": {
     "ordinary": "be6a471587f53b6a174131f30df66c443e7f55de16498820dc4d056435073d8c",
@@ -1326,9 +1326,9 @@
     "artifact": "aa0fa8326121b6253d0c1c03913450cce4b4abc752f086cc4c8fb76f7f48ae9e"
   },
   "examples/article/10-weekly-status.lede": {
-    "ordinary": "dc132c13d678652ed563aa8b8a5d256af6d68a6c945bb9aae45703304996aebc",
-    "fragment": "775b3da0d8f86994c9f55442d63273e415d6430737d123222b7c0e5f2ed685e8",
-    "artifact": "dba3527e3c0cb7a6503956710f99e736856259519cac7bcf6bd20208f4b1831a"
+    "ordinary": "b94d9aca04932c1ec223ee8b7e1b557e1e9cb679d475cc5da9543cc3f1b7a22c",
+    "fragment": "7d600dfc24bbc1e30fe524dc396ab348ba737de5074c67d1f2c12bb3b7eec357",
+    "artifact": "2cde1923b32459f3f25a6a916098d6a32397239ee30ca0f56dfd80f07bd107b1"
   },
   "examples/article/11-incident-report.lede": {
     "ordinary": "4552cc410d480c54f500af3788d6137fc9ea296e82ef8ba5e69fe5fd5b129212",
@@ -1386,9 +1386,9 @@
     "artifact": "aa0fa8326121b6253d0c1c03913450cce4b4abc752f086cc4c8fb76f7f48ae9e"
   },
   "examples/article/as-written/10-weekly-status.lede": {
-    "ordinary": "dc132c13d678652ed563aa8b8a5d256af6d68a6c945bb9aae45703304996aebc",
-    "fragment": "775b3da0d8f86994c9f55442d63273e415d6430737d123222b7c0e5f2ed685e8",
-    "artifact": "dba3527e3c0cb7a6503956710f99e736856259519cac7bcf6bd20208f4b1831a"
+    "ordinary": "b94d9aca04932c1ec223ee8b7e1b557e1e9cb679d475cc5da9543cc3f1b7a22c",
+    "fragment": "7d600dfc24bbc1e30fe524dc396ab348ba737de5074c67d1f2c12bb3b7eec357",
+    "artifact": "2cde1923b32459f3f25a6a916098d6a32397239ee30ca0f56dfd80f07bd107b1"
   },
   "examples/article/as-written/11-incident-report.lede": {
     "ordinary": "91eadb7cf90cbcb82cf2d6ae1425a08f4045e8d9efeb3f52588e6806fbe77402",
@@ -1550,9 +1550,9 @@
     "artifact": "3240b1b4a771589a2e109aa41d0a6352a314ed3056ac87e4a0383f57170a67e5"
   },
   "examples/spike-a/mixed.lede": {
-    "ordinary": "1313088216739621559154f86d341c98cf66d863ace154f79afd603dd43c6f07",
-    "fragment": "618280383718a6fc2f97b68fc4b655237cbebc06b5822de4075fe4f211c65ea2",
-    "artifact": "599c088d5cf8e3db64503a81745fef612831462b006ded0a9b16e11e6f93ba28"
+    "ordinary": "578145a585e08af1f25e926722a74b14f09729404633d458540b0faf9534a9e0",
+    "fragment": "29a18b34f5340ee73523570d7159d5cd0cbcca7892c0713862c3b8911e13dfee",
+    "artifact": "85e5117577cb03192a78ad07f5b6b7b8b63abea38bed33d0b3f58ca128094629"
   },
   "examples/spike-a/right-edge.lede": {
     "ordinary": "20a987dda4861b80254ac05531589d4bebf854ed34799baca3e436154d93eafc",

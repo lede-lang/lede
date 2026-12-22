@@ -4,11 +4,10 @@ import { resolve } from 'node:path';
 import { parse, type Diagnostic, type ParseOptions } from '@lede-lang/core';
 import { compile } from '@lede-lang/html';
 // The CLI's confinement, the one copy: exported by the cli package as a subpath.
-import { confine, unreadable } from '@lede-lang/cli/confine';
+import { fileLoader } from '@lede-lang/cli/confine';
 
 /** The largest `source` a tool takes, in bytes of UTF-8. */
 export const MAX_SOURCE_BYTES = 1024 * 1024;
-const MAX_DATA_BYTES = 5 * 1024 * 1024;
 
 export class InputError extends Error {}
 
@@ -34,22 +33,8 @@ function checked(source: unknown): string {
   return source;
 }
 
-function parseOptions(root: Root): ParseOptions {
-  // No loadFile: the parser then reports E data-file ("file data is not available here") on each `data x < path` line.
-  if (root === null) return {};
-  return {
-    loadFile: (p: string) => {
-      if (/^[a-z]+:/i.test(p)) throw new Error('only local files can be loaded');
-      const full = confine(root, p, root);
-      try {
-        if (statSync(full).size > MAX_DATA_BYTES) throw new Error(`${p} is larger than 5 MB`);
-        return readFileSync(full, 'utf8');
-      } catch (e) {
-        throw (e as NodeJS.ErrnoException).code === undefined ? e : unreadable(p, e as NodeJS.ErrnoException);
-      }
-    },
-  };
-}
+// No loadFile without a root: the parser then reports E data-file ("file data is not available here") on each `data x < path` line.
+const parseOptions = (root: Root): ParseOptions => (root === null ? {} : { loadFile: fileLoader(root, root) });
 
 const hasError = (ds: readonly Diagnostic[]) => ds.some((d) => d.severity === 'error');
 

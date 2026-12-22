@@ -80,7 +80,8 @@ export class LedeStreamView {
       this.lateMeta();
     }
     if (at < chunk.length) this.stream.events(chunk.slice(at));
-    this.show(this.inc.tail(this.stream.tail()));
+    // The parser reads whole lines, so a chunk that ends none leaves the open blocks as they are drawn.
+    if (at > 0) this.show(this.inc.tail(this.stream.tail()));
     this.report(this.stream.doc.diagnostics);
   }
 

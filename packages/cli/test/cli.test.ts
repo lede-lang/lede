@@ -879,3 +879,38 @@ test('check --external cuts every echoed line that holds a credential: under ano
   assert.match(dry.stderr, /k\.lede:3:\n- @foo \.\.\.\n\+ @foo <key>\n/);
   assert.ok(!dry.stderr.includes(key) && !dry.stderr.includes(body), dry.stderr);
 });
+
+test('watch keeps running when a tab part cannot be looked at, here a link to itself', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'lede-cli-'));
+  writeFileSync(join(dir, 'page.lede'), '@title Tabs\n\ntab "One" < one.lede\ntab "Two" < two.lede\n');
+  symlinkSync('one.lede', join(dir, 'one.lede'));
+  writeFileSync(join(dir, 'two.lede'), '# Two\n\nalphaword\n');
+  const w = startWatch(dir, ['page.lede']);
+  try {
+    await w.until('the first build', () => w.stderr().includes('watching') && w.html().includes('alphaword'));
+    writeFileSync(join(dir, 'two.lede'), '# Two\n\nbravoword\n');
+    await w.until('a rebuild', () => w.html().includes('bravoword'));
+    assert.equal(w.child.exitCode, null, 'still running');
+  } finally {
+    w.child.kill();
+  }
+});
+
+test('watch waits for a tab part that is missing and rebuilds when it comes back', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'lede-cli-'));
+  const part = join(dir, 'one.lede');
+  writeFileSync(join(dir, 'page.lede'), '@title Tabs\n\ntab "One" < one.lede\ntab "Two" < two.lede\n');
+  writeFileSync(part, '# One\n\nalphaword\n');
+  writeFileSync(join(dir, 'two.lede'), '# Two\n\ntext\n');
+  const w = startWatch(dir, ['page.lede']);
+  try {
+    await w.until('the first build', () => w.stderr().includes('watching') && w.html().includes('alphaword'));
+    rmSync(part);
+    await w.until('a build without the part', () => w.html() !== '' && !w.html().includes('alphaword'));
+    writeFileSync(part, '# One\n\nbravoword\n');
+    await w.until('a rebuild with the part back', () => w.html().includes('bravoword'));
+    assert.equal(w.child.exitCode, null, 'still running');
+  } finally {
+    w.child.kill();
+  }
+});

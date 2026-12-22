@@ -102,15 +102,17 @@ export class LedeStream {
    * updates, its updates, its seals.
    */
   events(chunk: string): StreamEvent[] {
-    this.buf += chunk;
     const out: StreamEvent[] = [];
-    let nl: number;
-    while ((nl = this.buf.indexOf('\n')) >= 0) {
-      const line = this.buf.slice(0, nl);
-      this.buf = this.buf.slice(nl + 1);
+    // Only the new text is searched: the partial line it continues holds no line break, and may be long.
+    let from = 0;
+    for (let nl = chunk.indexOf('\n'); nl >= 0; nl = chunk.indexOf('\n', from)) {
+      const line = this.buf + chunk.slice(from, nl);
+      this.buf = '';
+      from = nl + 1;
       this.lines.push(line);
       this.lineEvents(line, out);
     }
+    this.buf += chunk.slice(from);
     return out;
   }
 

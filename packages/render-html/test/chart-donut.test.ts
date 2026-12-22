@@ -516,3 +516,13 @@ test('focus= on a row folded into Other is W chart-option', () => {
   const doc = parse(`data t = k,v; ${rows}\nchart donut t focus=r9`);
   assert.ok(doc.diagnostics.some((d) => d.code === 'chart-option' && /folded into Other/.test(d.message)));
 });
+
+test('focus= counts slices, not rows: an empty cell before it does not fold it, and a row with no value is named in the warning', () => {
+  const rows = 'data d = n,v; a,; b,1; c,2; d,3; e,4; f,5; g,6; h,7; i,8';
+  assert.deepEqual(codes(`${rows}\nchart donut d focus=i`), []);
+  assert.deepEqual(
+    parse(`${rows}\nchart donut d focus=a`).diagnostics.map((d) => [d.code, d.message]),
+    [['chart-option', 'focus=a has no value of v, so nothing is focused']],
+  );
+  assert.deepEqual(codes(`${rows}; j,9\nchart donut d focus=j`), ['w chart-donut', 'w chart-option']);
+});

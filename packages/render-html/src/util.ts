@@ -217,7 +217,9 @@ export function slug(s: string): string {
 export function fmtNum(v: number): string {
   if (!Number.isFinite(v)) return '';
   if (Math.abs(v) >= 1000) return v.toLocaleString('en-US', { maximumFractionDigits: 0 });
-  return `${+v.toFixed(2)}`;
+  const r = +v.toFixed(2);
+  // A small value is not zero: 0.004 keeps its digits instead of printing as 0.
+  return `${r === 0 ? +v.toPrecision(2) : r}`;
 }
 
 // Optional sign, optional currency symbol, integer part, optional decimals, optional unit.

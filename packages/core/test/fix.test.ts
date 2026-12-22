@@ -285,3 +285,23 @@ test('--fix repairs a CRLF file as it does an LF one and keeps every line ending
   assert.equal(fix('# a\r\n#### b\r').src, '# a\r\n### b\r');
   assert.equal(fix('#### b\r').src, '### b\r');
 });
+
+test('many slips are repaired in one step, with the result one at a time gives', () => {
+  const rows = Array.from({ length: 1500 }, (_, i) => `#### Section ${i}\n\ntext`);
+  const start = performance.now();
+  const r = fix(`${rows.join('\n\n')}\n`);
+  assert.ok(performance.now() - start < 2000, 'one parse a repair took over four seconds');
+  assert.equal(r.applied.length, 1500);
+  assert.equal(r.remaining.length, 0);
+  assert.equal(r.src, `${rows.join('\n\n').replaceAll('#### ', '### ')}\n`);
+});
+
+test('a repair that another one makes needless is not made', () => {
+  const head = 'data d = m,delay ms; x,1; y,2\n\ngrid 2\n\nchart bar d y=delay ms\n\n';
+  const r = fix(`${head}chart line d y=delay\n\n### A\n\ntext\n\n### B\n\ntext\n`);
+  assert.match(r.src, /^grid 2$/m);
+  assert.deepEqual(
+    r.applied.map((a) => a.code),
+    ['unknown-column'],
+  );
+});

@@ -237,3 +237,11 @@ test('--pack refuses a file that is not a pack, and names what is wrong', () => 
     assert.match(r.stderr, /--pack/);
   }
 });
+
+test('a kind named like an object member finds its own icon file', () => {
+  const { dir, icons } = setup('diagram d\nd: a "A" kind=constructor\nd: a -> b\n');
+  writeFileSync(join(icons, 'plain/constructor.svg'), svg('#777777'));
+  const r = run(['build', 'p.lede', '--icons', icons, '-o', 'out.html'], dir);
+  assert.equal(r.status, 0, r.stderr);
+  assert.deepEqual([...new Set(images(readFileSync(join(dir, 'out.html'), 'utf8')))], [uri('#777777')]);
+});
