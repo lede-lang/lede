@@ -1,5 +1,9 @@
 # Changelog
 
+## <small>0.2.20 (2026-12-22)</small>
+
+* fix(skill): name the compiler version the skill needs, and stop teaching @fonts (#69) ([d1cb9c7](https://github.com/lede-lang/lede/commit/d1cb9c7)), closes [#69](https://github.com/lede-lang/lede/issues/69)
+
 ## <small>0.2.19 (2026-12-21)</small>
 
 * docs: make the repository easier to find and to start with ([a625db8](https://github.com/lede-lang/lede/commit/a625db8))
