@@ -26,6 +26,7 @@ export class Frame {
   /** A unit's nodes by its id, in source order (a Map keeps insertion order, and units are appended in order). */
   private units = new Map<number, Node[]>();
   private header: Node[] = [];
+  private bar: Node[] = [];
   private tail: Node[] = [];
 
   constructor(container: HTMLElement, title: string, css: string) {
@@ -74,6 +75,7 @@ export class Frame {
     this.waiting = [];
     this.units = new Map();
     this.header = [];
+    this.bar = [];
     this.tail = [];
     if (this.main) {
       this.main.replaceChildren();
@@ -102,6 +104,9 @@ export class Frame {
           break;
         case 'masthead':
           this.header = this.swap(this.header, op.html, main.firstChild);
+          break;
+        case 'bar':
+          this.bar = this.swap(this.bar, op.html, this.header.at(-1)?.nextSibling ?? (this.header.length ? null : main.firstChild));
           break;
         case 'append':
         case 'placeholder':

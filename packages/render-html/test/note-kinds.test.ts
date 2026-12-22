@@ -79,7 +79,7 @@ test('a recommendation note still names the pick of the table it sits beside', a
 
 test('the green note has its own tones in light and dark, and inside a recommendation card', async () => {
   const { html } = await compile('# Page');
-  assert.match(html, /\.note\.good\{background:var\(--good-bg\);[^}]*border-left-color:var\(--good\)\}/);
+  assert.match(html, /\.note\.good\{background:var\(--good-bg\);[^}]*border-inline-start-color:var\(--good\)\}/);
   assert.match(html, /\.note\.good b\.nl\{color:var\(--good\)\}/);
   assert.match(html, /\.card\.lc\.rec>\.note\.good\{/);
 });

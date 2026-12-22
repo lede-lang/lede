@@ -29,7 +29,8 @@ function panel(html: string, id: string): string {
  * heading one level down (spec §4.21: the three changes a panel makes, of which the third, the page-level keys, draws nothing here).
  */
 function asPanel(main: string, prefix: string): string {
-  const inner = main.slice(main.indexOf('>\n') + 2, main.lastIndexOf('\n</main>'));
+  // The contents bar is the page's own: a page of tabs has its bar of tabs, so a panel carries none.
+  const inner = main.slice(main.indexOf('>\n') + 2, main.lastIndexOf('\n</main>')).replace(/<nav class="bar[\s\S]*?<\/nav>\n/, '');
   const ids = new Set([...inner.matchAll(/\sid="([^"]+)"/g)].map((m) => m[1]));
   return inner
     .replace(/(\sid=")/g, `$1${prefix}`)

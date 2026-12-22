@@ -112,7 +112,7 @@ test('a unit drawn again keeps its ids, and later units keep theirs', async () =
   // The three equal headings are told apart by the id the whole-page render gives them, in order.
   assert.deepEqual(
     [...html.matchAll(/<h2 id="([^"]+)"/g)].map((m) => m[1]),
-    ['totals', 'totals-x', 'totals-x-x'],
+    ['totals', 'totals-2', 'totals-3'],
   );
   // The chart was drawn again for the appended rows, in place.
   assert.ok(d.model.log.some((o) => o.op === 'replace' && o.html.includes('<svg')));
@@ -701,7 +701,7 @@ test('Ctx.mark and rewind copy nothing, and a rewind can go forward again to a l
   assert.deepEqual(draw(ctx, heads.slice(200)), second);
   ctx.rewind(b);
   assert.equal(draw(ctx, [heads[0]])[0], fresh[400]);
-  assert.match(fresh[400], /id="section-0(-x){10}"/);
+  assert.match(fresh[400], /id="section-0-11"/);
 
   const RealSet = globalThis.Set;
   let copies = 0;
@@ -840,7 +840,7 @@ test('questions: an export written before its fields lists them once they arrive
   // The headings after it keep the ids the whole page gives them.
   assert.deepEqual(
     [...d.model.main().matchAll(/<h2 id="([^"]+)"/g)].map((m) => m[1]),
-    ['section', 'section-x'],
+    ['section', 'section-2'],
   );
 });
 

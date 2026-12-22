@@ -77,12 +77,20 @@ test("@width wide is a dashboard on any page and never prose; @width narrow keep
   assert.equal(classOf(`@width narrow\n# T\n\n${essay()}\n`), 'prose');
 });
 
-test('an unknown @width value is ignored, as an unknown @theme is: the class comes from the blocks', () => {
-  for (const w of ['banana', 'Wide', 'wider', '']) {
+test('an unknown @width value is ignored with a warning, as an unknown @theme is: the class comes from the blocks', () => {
+  for (const w of ['banana', 'wider', '']) {
     assert.equal(classOf(`@width ${w}\n# T\n\n${TABLE}\n`), 'dashboard', `@width ${w}`);
     assert.equal(classOf(`@width ${w}\n# T\n\nShort.\n`), 'document', `@width ${w}`);
   }
-  assert.deepEqual(parse('@width banana\n# T\n').diagnostics, []);
+  assert.deepEqual(
+    parse('@width banana\n# T\n').diagnostics.map((d) => [d.severity, d.code, d.line]),
+    [['warning', 'meta-value', 1]],
+  );
+});
+
+test('a layout value reads the same in any case', () => {
+  assert.equal(classOf('@width Wide\n# T\n\nShort.\n'), 'dashboard');
+  assert.deepEqual(parse('@width Wide\n# T\n').diagnostics, []);
 });
 
 // ---- the page: class, column, rules --------------------------------------------------------------------------------------------

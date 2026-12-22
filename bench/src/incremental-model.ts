@@ -17,6 +17,7 @@ export { normalize } from '../../packages/render-html/src/incremental.ts';
 
 export class StringModel {
   header = '';
+  bar = '';
   prose = false;
   dash = false;
   css = '';
@@ -32,6 +33,9 @@ export class StringModel {
       switch (op.op) {
         case 'masthead':
           this.header = op.html;
+          break;
+        case 'bar':
+          this.bar = op.html;
           break;
         case 'prose':
           this.prose = op.on;
@@ -74,7 +78,9 @@ export class StringModel {
 
   /** `<main>` as `render(..., { fragment: true })` writes it, plus the tail. */
   main(): string {
-    return mainElement([...this.children(), this.tail], this.prose ? 'prose' : this.dash ? 'dashboard' : 'document');
+    const [first, ...rest] = this.children();
+    const page = this.header ? [first, this.bar, ...rest] : [this.bar, ...this.children()];
+    return mainElement([...page, this.tail], this.prose ? 'prose' : this.dash ? 'dashboard' : 'document');
   }
 }
 
