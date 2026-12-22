@@ -372,6 +372,7 @@ figure.viz,.kpi,.card,.note,blockquote,tr{break-inside:avoid} h1,h2,h3,h4{break-
 pre.code code{white-space:pre-wrap;overflow-wrap:anywhere}
 .scroll{overflow:visible} td:not(.n){white-space:normal;overflow-wrap:anywhere}
 .legend i,.pill,.pill::before,.kbar,.kbar>i,.bl-b,.cb i,.cb i::before,.cb b,.heat-legend i,table.lt td,.box-c,ol.steps>li>.n,ul.marks>li::before{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+table.lt{font-size:12px} table.lt th,table.lt td,table.lt.tight th,table.lt.tight td{padding-inline:6px} table.lt tbody th{min-width:0}
 details:not(.data)::details-content{content-visibility:visible;block-size:auto}`;
   const col = opts.dash ? '64rem' : '46rem';
   return `${forced}

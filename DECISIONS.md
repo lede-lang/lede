@@ -1468,7 +1468,7 @@ New here:
   chart. Bars and slices keep solid fills: their legend and data table carry the names, and a hatch on every bar would cost everyone legibility.
 - **Dashboard charts** are drawn 820 units wide, so their text is not blown up to 1.5 times the page's.
 - **Contrast of an `@accent`** is checked against the palette in force.
-- **Print** opens the data tables, wraps cells and keeps colours.
+- **Print** opens folded sections, fits a wide table to the page and keeps colours. A chart's data table stays out of print, as before.
 
 Rejected: decoding other encodings (a guess that is wrong in silence); a flag to raise the limits (a service would have to know to refuse it);
 a time limit on layout in place of a size limit (the same page would build on one machine and not on another); errors for unknown options (pages that build today would stop).

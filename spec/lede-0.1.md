@@ -953,7 +953,7 @@ written anywhere else was given on its declaration.
 - Light and dark themes from CSS custom properties; `prefers-color-scheme` plus
   `data-theme="light|dark"` on `<html>` to override. Print uses the light tokens whatever the device or `@theme` says (paper is
   white), keeps a figure, card, note, quote or table row on one page where it fits, wraps code lines and table cells, opens every
-  `<details>`, and asks the browser to print chips and chart colours as drawn.
+  `<details>` but a chart's data table, which it leaves out, and asks the browser to print chips and chart colours as drawn.
 - Usable at 360px wide without page-level horizontal scroll. Charts ship a narrow variant, and a chart that fills a dashboard's column is
   drawn for its width (820 units, against 640 in the 46rem column), so its text is the size of the page's;
   wide tables and diagrams scroll inside their own box.
