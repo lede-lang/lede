@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { FONT_NAMES, PALETTES, parse } from '@lede-lang/core';
-import { compile, contentsBar } from '../src/index.ts';
+import { compile, contentsBar, sectionOf } from '../src/index.ts';
 import { freeId, slug, textWidth, wrapTo } from '../src/util.ts';
 
 const html = async (src: string) => (await compile(src)).html;
@@ -33,7 +33,8 @@ test('every link of the bar names an id on the page, and the first one skips pas
 });
 
 test('the bar stays in view only while its links fit one line', () => {
-  const list = (n: number, text: string) => Array.from({ length: n }, (_, i) => ({ id: `s${i}`, text }));
+  const list = (n: number, text: string) =>
+    Array.from({ length: n }, (_, i) => sectionOf({ type: 'heading', level: 2, text, line: 1 }, `<h2 id="s${i}">${text}</h2>`)!);
   assert.match(contentsBar({}, list(4, 'Short')), /class="bar sticky"/);
   assert.match(contentsBar({}, list(4, 'A section name that is much too long to share a line')), /class="bar"/);
 });
@@ -73,7 +74,7 @@ test('a heading keeps its letters in its id, whatever the script', () => {
 
 test('a heading never takes an id the compiler gives to something else', () => {
   const none = () => false;
-  for (const id of ['contents-end', 'dc1', 'c1-t', 'd12w-a']) assert.equal(freeId(id, none), `${id}-2`);
+  for (const id of ['contents-end', 'dc1', 'c1-t', 'd12w-a']) assert.equal(freeId(id, none), `section-${id}`);
   assert.equal(freeId('results', none), 'results');
   assert.equal(
     freeId('results', (id) => id === 'results' || id === 'results-2'),
@@ -85,6 +86,40 @@ test('a heading never takes an id the compiler gives to something else', () => {
   for (let i = 0; i < 10000; i++) seen.add(freeId('a', (id) => (asked++, seen.has(id))));
   assert.equal([...seen].at(-1), 'a-10000');
   assert.ok(asked < 400_000, `${asked} lookups`);
+});
+
+test('every id the compiler makes for something else is one a heading cannot take', async () => {
+  const src = `# T
+
+${sections(4)}
+data d = n,a,b; x,1,2; y,3,4
+chart line d
+chart bar d stack max=3
+chart area d max=3
+chart donut d y=a
+diagram net
+net: a "A" db
+net: b "B"
+net: a -> b : go | bad
+net: b --> a | good
+diagram seq sequence
+seq: p "P"
+seq: q "Q"
+seq: p -> q : hi
+decision db "Which one?"
+db: option one "One"
+ask why | Why?
+export json
+`;
+  const { html: page, doc } = await compile(src, { shell: true });
+  assert.deepEqual(doc.diagnostics, []);
+  const headings = new Set([...page.matchAll(/<h\d id="([^"]+)"/g)].map((m) => m[1]));
+  const made = [...page.matchAll(/ id="([^"]+)"/g)].map((m) => m[1]).filter((id) => !headings.has(id));
+  assert.ok(made.length > 15, made.join(' '));
+  assert.deepEqual(
+    made.filter((id) => freeId(id, () => false) === id),
+    [],
+  );
 });
 
 test('Chinese and Japanese text is measured full width and wraps between characters', () => {
@@ -122,5 +157,7 @@ test('settings that do nothing are warned about, and the ones that work are not'
   const codes = (src: string) => parse(src).diagnostics.map((d) => d.code);
   assert.deepEqual(codes('@palette Plum\n@fonts SLAB\n@toc ON\n# T\n'), []);
   assert.deepEqual(codes('@palette\n@theme\n@lang\n# T\n'), []);
+  // A refused value is as if its line were absent: the one before it stands.
+  assert.deepEqual(parse('@palette plum\n@palette mauve\n@lang ar\n@lang no such\n# T\n').meta, { palette: 'plum', lang: 'ar' });
   assert.deepEqual(codes('@palette mauve\n# T\n'), ['meta-value']);
 });

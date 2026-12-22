@@ -206,7 +206,7 @@ function drawSeq(d: DiagramBlock, uid: string, phone: boolean): { svg: string; W
     xs = parts.map((_, i) => L * (i + 0.5));
     boxes = parts.map((p) => {
       const lines = wrap(p.label, bw - 14, (s) => textWidth(s, 13, { bold: true }) * SAFE, 3, true);
-      const sub = p.sub ? wrap(p.sub, bw - 14, (s) => s.length * 0.62 * 12, 2, true) : [];
+      const sub = p.sub ? wrap(p.sub, bw - 14, (s) => textWidth(s, 12, { mono: true }), 2, true) : [];
       return { w: bw, h: 10 + (p.kind ? 22 : 0) + lines.length * 16 + sub.length * 15, lines, sub };
     });
   } else {

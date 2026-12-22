@@ -4,6 +4,7 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { walkBlocks } from '@lede-lang/core';
 import type { Diagnostic, LedeDocument } from '@lede-lang/core';
+import { EncodingError, decode } from './text.ts';
 
 /** The largest icon file read, in bytes. */
 const ICON_MAX = 64 * 1024;
@@ -58,9 +59,9 @@ export function loadPack(path: string): Pack {
   if (stat.size > PACK_MAX) return fail('larger than 64 KiB');
   let raw: unknown;
   try {
-    raw = JSON.parse(readFileSync(path, 'utf8'));
-  } catch {
-    return fail('not JSON');
+    raw = JSON.parse(decode(readFileSync(path)));
+  } catch (e) {
+    return fail(e instanceof EncodingError ? e.message : 'not JSON');
   }
   if (!isRecord(raw)) return fail('not a JSON object');
   if (raw['lede-pack'] !== 1) return fail('"lede-pack" must be 1');

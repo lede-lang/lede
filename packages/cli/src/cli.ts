@@ -163,12 +163,13 @@ function loadTheme(flag: ThemeFlag): LoadedTheme {
       const buf = Buffer.alloc(THEME_MAX_BYTES + 1);
       const n = readSync(fd, buf, 0, buf.length, 0);
       if (n > THEME_MAX_BYTES) return fail(`larger than ${THEME_MAX_BYTES / 1024} KiB`);
-      src = buf.toString('utf8', 0, n);
+      src = decode(buf.subarray(0, n));
     } finally {
       closeSync(fd);
     }
   } catch (e) {
     if (e instanceof ThemeFileError) throw e;
+    if (e instanceof EncodingError) return fail(e.message);
     return fail(`cannot be read (${(e as NodeJS.ErrnoException).code ?? 'error'})`);
   }
   try {
@@ -557,10 +558,6 @@ async function watchFile(file: string, target: string, flags: Set<string>, input
   return await done;
 }
 
-/**
- * `lede check`: print every diagnostic (or the JSON), repair first under --fix, and exit 1 if any is an error. With `--external`, what
- * the page gives away is reported too, as warnings, and any of it is also exit 1; under --fix it is replaced after the other repairs.
- */
 /** The text of `file` for `--fix`, or null when it is not UTF-8: there is nothing to repair, and `load` reports why. */
 function textOf(file: string): string | null {
   try {
@@ -571,6 +568,10 @@ function textOf(file: string): string | null {
   }
 }
 
+/**
+ * `lede check`: print every diagnostic (or the JSON), repair first under --fix, and exit 1 if any is an error. With `--external`, what
+ * the page gives away is reported too, as warnings, and any of it is also exit 1; under --fix it is replaced after the other repairs.
+ */
 async function check(files: string[], flags: Set<string>, inputs: Inputs, allow: string[]): Promise<number> {
   const brand = inputs.theme;
   const external: ExternalOptions | null = flags.has('--external') ? { allow } : null;

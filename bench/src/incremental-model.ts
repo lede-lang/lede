@@ -78,8 +78,8 @@ export class StringModel {
 
   /** `<main>` as `render(..., { fragment: true })` writes it, plus the tail. */
   main(): string {
-    const [first, ...rest] = this.children();
-    const page = this.header ? [first, this.bar, ...rest] : [this.bar, ...this.children()];
+    const page = this.children();
+    page.splice(this.header ? 1 : 0, 0, this.bar);
     return mainElement([...page, this.tail], this.prose ? 'prose' : this.dash ? 'dashboard' : 'document');
   }
 }

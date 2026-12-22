@@ -138,6 +138,7 @@ export interface IncrementalOptions extends RenderOptions {
 /** The comparison every check uses: whitespace between tags is not content; nothing else is normalized. */
 export const normalize = (html: string): string => html.replace(/>\s+</g, '><').trim();
 
+/** The keys `styleOf` reads, and `width`, which sets the layout. */
 const STYLE_KEYS = ['accent', 'theme', 'width', 'fonts', 'palette', 'lang'] as const;
 /** What the masthead reads: `status` too, since a fact under the title may be a status word. */
 const MAST_KEYS = ['title', 'subtitle', 'author', 'date', 'meta', 'status'] as const;

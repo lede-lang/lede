@@ -210,7 +210,8 @@ ignored: W `theme-override` `{key}` with `key` `accent` or `palette`, on each su
 Every heading has an `id` made from its text, so a link can name it: `[the numbers](#results)` (D94). The id is the text without its
 markup, in lower case and Unicode NFC, with everything but letters, marks, digits, `_` and `-` dropped, runs of white space as one `-`, and at
 most 60 characters; `section` when nothing is left. Letters of every script are kept, so `## 概要` is `#概要`. A second heading with the same
-id gets `-2`, a third `-3`; so does a heading whose id the compiler uses itself (`contents-end`, `dc1`, `c1-t`).
+id gets `-2`, a third `-3`. An id of the kind the compiler uses itself (`contents-end`, `lede-shell`, `dc1`, `c1-t`, `d3-a-bad`) gets `section-` before it:
+`## D3 results` is `#section-d3-results`.
 
 ### 4.5 Lists
 `- item`, `1. item` (or `1)`), `- [ ] task`, `- [x] done`. Consecutive items of the same kind

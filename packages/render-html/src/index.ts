@@ -112,7 +112,9 @@ export async function render(doc: LedeDocument, opts: RenderOptions = {}): Promi
   const mh = masthead(doc, ctx);
   const { body, layout, bar } = await renderMain(doc, ctx, mh);
   const title = mh.title;
-  const main = mainElement(mh.header ? [mh.header, bar, ...body.slice(1)] : [bar, ...body], layout);
+  // The header, when there is one, is the first child.
+  body.splice(mh.header ? 1 : 0, 0, bar);
+  const main = mainElement(body, layout);
   if (opts.fragment) return main;
   const style = `<style>${styleOf(doc.meta, {
     controls: fields.length > 0 || exports.length > 0,
@@ -293,15 +295,18 @@ export function pageParts(blocks: readonly Block[]): {
 
 /** A top-level section the contents bar links to: a heading drawn as an `h2` that no card or grouped unit took. */
 export interface BarSection {
-  id: string;
-  text: string;
+  /** Its link in the bar, and the room the link takes. Made once: a page still being written draws the bar again at each section. */
+  link: string;
+  width: number;
 }
 
 /** The section `html` opens when it is the heading `b` drawn on its own, or null. The id is read off the markup, so the bar cannot name another. */
 export function sectionOf(b: Block, html: string): BarSection | null {
   if (b.type !== 'heading') return null;
   const m = /^<h2 id="([^"]+)"/.exec(html);
-  return m && { id: m[1], text: plain(b.text) };
+  if (!m) return null;
+  const text = plain(b.text);
+  return { link: `<li><a href="#${m[1]}">${esc(text)}</a></li>`, width: textWidth(text, 14, { bold: true }) + 18 };
 }
 
 /** A sticky bar is one line at 561px, the narrowest page it sticks on, less the page's 32px of gutters. */
@@ -318,9 +323,9 @@ const BAR_STICKY_MAX = 10;
  */
 export function contentsBar(meta: Record<string, string>, sections: readonly BarSection[]): string {
   if (meta.toc === 'off' || sections.length < (meta.toc === 'on' ? BAR_ASKED : BAR_AUTO)) return '';
-  const width = sections.reduce((w, s) => w + textWidth(s.text, 14, { bold: true }) + 18, 0);
+  const width = sections.reduce((w, s) => w + s.width, 0);
   const sticky = sections.length <= BAR_STICKY_MAX && width <= BAR_W;
-  const items = sections.map((s) => `<li><a href="#${esc(s.id)}">${esc(s.text)}</a></li>`).join('');
+  const items = sections.map((s) => s.link).join('');
   return `<nav class="bar${sticky ? ' sticky' : ''}" aria-label="Contents"><a class="skip" href="#contents-end">Skip contents</a><ul>${items}</ul><span id="contents-end" tabindex="-1"></span></nav>`;
 }
 

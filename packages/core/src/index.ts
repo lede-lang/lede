@@ -18,7 +18,7 @@ export { LedeStream, type StreamEvent } from './stream.ts';
 export { EMPTY, FIELD_KINDS, NOT_CHOSEN, SLOT_RE, exportsOf, fieldsOf, presetsOf } from './fields.ts';
 export { ISO_DATE, bareCell, cellNum, num, parseInlineCsv } from './lex.ts';
 export { fix, type AppliedFix, type FixResult } from './fix.ts';
-export { DIAGRAM_NODES_MAX, SOURCE_MAX, diagramEdgesMax, diagramExcess } from './limits.ts';
+export { SOURCE_MAX, diagramExcess } from './limits.ts';
 export { nearest } from './nearest.ts';
 export { HEX_COLOR, THEME_SURFACES, usableAccent } from './contrast.ts';
 export {

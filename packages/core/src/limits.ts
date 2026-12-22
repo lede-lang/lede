@@ -2,7 +2,7 @@
 // streaming viewer stop at the same points, and a render never sets out on work it cannot finish. Spec section 9 lists them.
 import type { DiagramBlock } from './ast.ts';
 
-/** The longest document read, in characters: the size of the largest data file the command line loads. */
+/** The longest document read, in characters. The command line holds each file a document names to as many bytes. */
 export const SOURCE_MAX = 5 * 1024 * 1024;
 
 /** The most nodes a flow diagram is laid out with. */

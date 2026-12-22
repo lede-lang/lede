@@ -1,7 +1,8 @@
 // The limits a document is held to (D94): a diagram that would take minutes to lay out, and a source too long to read.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { DIAGRAM_NODES_MAX, SOURCE_MAX, diagramEdgesMax, diagramExcess, parse } from '../src/index.ts';
+import { parse } from '../src/index.ts';
+import { DIAGRAM_NODES_MAX, SOURCE_MAX, diagramEdgesMax, diagramExcess } from '../src/limits.ts';
 
 const errors = (src: string) => parse(src).diagnostics.filter((d) => d.severity === 'error');
 const net = (nodes: number, edges: number, kind = '') =>

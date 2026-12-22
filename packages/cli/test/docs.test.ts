@@ -8,13 +8,14 @@ import { join } from 'node:path';
 const root = fileURLToPath(new URL('../../../', import.meta.url));
 const read = (p: string) => readFileSync(join(root, p), 'utf8');
 
+const sources = ['core', 'cli', 'stream']
+  .flatMap((p) => readdirSync(join(root, `packages/${p}/src`)).map((f) => read(`packages/${p}/src/${f}`)))
+  .join('\n');
+
 /** The codes reported anywhere in the sources: `diag('error', 'code'`, `code: 'code'` and the parser's local `fail('code'`. */
 function codes(): Set<string> {
   const found = new Set<string>();
-  for (const pkg of ['core', 'cli', 'stream'])
-    for (const f of readdirSync(join(root, 'packages', pkg, 'src')).filter((n) => n.endsWith('.ts')))
-      for (const m of read(`packages/${pkg}/src/${f}`).matchAll(/(?:'(?:error|warning)',|\bcode:|\bfail\()\s*'([a-z]+(?:-[a-z]+)*)'/g))
-        found.add(m[1]);
+  for (const m of sources.matchAll(/(?:'(?:error|warning)',|\bcode:|\bfail\()\s*'([a-z]+(?:-[a-z]+)*)'/g)) found.add(m[1]);
   for (const f of readdirSync(join(root, 'conformance/errors')).filter((n) => n.endsWith('.json')))
     for (const d of JSON.parse(read(`conformance/errors/${f}`)) as { code: string }[]) found.add(d.code);
   return found;
@@ -29,8 +30,5 @@ test('every diagnostic code is explained in docs/troubleshooting.md, and every c
   assert.ok(real.size > 80, `only ${real.size} codes found`);
   assert.deepEqual([...real].filter((c) => !documented.has(c)).toSorted(), [], 'not in the page');
   // The other way round any quoted word of the sources will do: some codes go through a helper with its own shape.
-  const quoted = ['core', 'cli', 'stream']
-    .flatMap((p) => readdirSync(join(root, `packages/${p}/src`)).map((f) => read(`packages/${p}/src/${f}`)))
-    .join('');
-  assert.deepEqual([...documented].filter((c) => !real.has(c) && !quoted.includes(`'${c}'`)).toSorted(), [], 'not a code');
+  assert.deepEqual([...documented].filter((c) => !real.has(c) && !sources.includes(`'${c}'`)).toSorted(), [], 'not a code');
 });

@@ -177,15 +177,14 @@ const commaList = (s: string): string[] =>
 const EDGE_NEXT = /^(?:<->|-->|->|-x->|-x-\s|,)/;
 const CHART_KINDS: ChartKind[] = ['line', 'area', 'bar', 'hbar', 'range', 'donut'];
 type OptionKind = 'chart' | 'table' | 'diagram' | 'decision' | 'grid';
-/**
- * The `key=` options each kind of chart line reads. A key of another kind that has a message of its own (`mark=` on a donut or a range)
- * is listed with it, so the line gets that message and not two.
- */
+/** The `key=` options each kind of chart line reads. */
 const CHART_OPTIONS = {
   plot: ['x', 'y', 'title', 'unit', 'labels', 'focus', 'target', 'mark', 'hatch', 'min', 'max'],
-  range: ['x', 'from', 'to', 'at', 'title', 'unit', 'focus', 'target', 'bands', 'min', 'max', 'mark'],
-  donut: ['x', 'y', 'title', 'unit', 'focus', 'labels', 'target', 'mark', 'hatch', 'min', 'max'],
+  range: ['x', 'from', 'to', 'at', 'title', 'unit', 'focus', 'target', 'bands', 'min', 'max'],
+  donut: ['x', 'y', 'title', 'unit', 'focus'],
 } as const;
+/** The options of other charts that mean nothing on a ring: each has a message of its own, as `mark=` has on a range. */
+const DONUT_REFUSES = ['mark', 'target', 'min', 'max', 'hatch', 'labels'] as const;
 /**
  * A keyword, or `html` (a line starting `html:` is a raw block): no decision or diagram may take it as a name. `decision` is not one:
  * it is a keyword line only in its declaration shape, and `diagram decision` was a valid page before decisions existed.
@@ -636,20 +635,20 @@ export class LedeParser {
     this.diag('warning', 'meta-url', `@${key} takes an absolute https:// URL (got "${value}"); ${dropped}`, L, col, { key, value, kind });
   }
 
-  /** A meta key that takes one of a few words: the value is kept in lower case, or is W `meta-value` and has no effect. */
+  /** A meta key that takes one of a few words: the value is stored in lower case, or is W `meta-value` and the key stays as it was. */
   private wordMeta(key: string, value: string, L: number, col: number): void {
     const words = META_VALUES.get(key);
-    if (!words || !value) return;
+    if (!words) return;
     const word = value.toLowerCase();
-    if (words.allowed.includes(word)) this.doc.meta[key] = word;
+    if (!value || words.allowed.includes(word)) this.doc.meta[key] = word;
     else this.metaValue(key, value, `one of ${words.allowed.join(', ')}`, words.otherwise, L, col, { allowed: [...words.allowed] });
     if (key === 'palette' && this.opts.themed)
       this.diag('warning', 'theme-override', '@palette is ignored: the --theme file sets the colours', L, col, { key });
   }
 
   private langMeta(value: string, L: number, col: number): void {
-    if (value && !LANG_TAG.test(value))
-      this.metaValue('lang', value, 'a language tag such as en, de or pt-BR', 'the page is marked as English', L, col);
+    if (!value || LANG_TAG.test(value)) this.doc.meta.lang = value;
+    else this.metaValue('lang', value, 'a language tag such as en, de or pt-BR', 'the page is marked as English', L, col);
   }
 
   private metaValue(key: string, value: string, takes: string, otherwise: string, L: number, col: number, more: object = {}): void {
@@ -764,10 +763,10 @@ export class LedeParser {
       const value = (meta[2] ?? '').trim();
       if (key === 'status') this.statusMeta(value, L, lead + 1);
       else if (key === 'meta') this.factMeta(value, L, lead + 1);
+      else if (key === 'lang') this.langMeta(value, L, lead + 1);
+      else if (META_VALUES.has(key)) this.wordMeta(key, value, L, lead + 1);
       else this.doc.meta[key] = value;
       if (key === 'accent') this.accentMeta(value, L, lead + 1);
-      if (key === 'lang') this.langMeta(value, L, lead + 1);
-      this.wordMeta(key, value, L, lead + 1);
       if (key === 'image' || key === 'canonical') this.urlMeta(key, value, L, lead + 1);
       return;
     }
@@ -1344,9 +1343,16 @@ export class LedeParser {
    * W `<kind>-option` for each `key=` the line does not take, with the nearest one it does. An option that is read and dropped is a
    * page that differs from what was written, so it is never silent (D94).
    */
-  private unknownKeys(kind: OptionKind, what: string, o: Opts, known: readonly string[], col: number): void {
+  private unknownKeys(
+    kind: OptionKind,
+    what: string,
+    o: Opts,
+    known: readonly string[],
+    col: number,
+    refused: readonly string[] = [],
+  ): void {
     for (const key of Object.keys(o.kv)) {
-      if (known.includes(key)) continue;
+      if (known.includes(key) || refused.includes(key)) continue;
       const near = nearest(known, key);
       const hint = near ? `; did you mean ${near}=?` : known.length ? ` (options: ${known.map((k) => `${k}=`).join(' ')})` : '';
       this.diag('warning', `${kind}-option`, `${what} takes no ${key}=; ignored${hint}`, this.lineNo, col);
@@ -2158,10 +2164,10 @@ export class LedeParser {
     const L = this.lineNo;
     const o = parseOpts(optStr, ['stack', 'labels'], ['x', 'y', 'focus']);
     this.strayOptions('chart', o, [...o.words, ...o.quoted], col);
-    this.unknownKeys('chart', 'chart donut', o, CHART_OPTIONS.donut, col);
+    this.unknownKeys('chart', 'chart donut', o, CHART_OPTIONS.donut, col, DONUT_REFUSES);
     const refused = [
       ...(o.flags.includes('stack') ? ['stack'] : []),
-      ...['mark', 'target', 'min', 'max', 'hatch', 'labels'].filter((k) => o.kv[k] !== undefined).map((k) => `${k}=`),
+      ...DONUT_REFUSES.filter((k) => o.kv[k] !== undefined).map((k) => `${k}=`),
     ];
     for (const k of refused) {
       const hint = k === 'labels=' ? '; write the bare word labels to print shares' : '';
@@ -2257,7 +2263,7 @@ export class LedeParser {
     const L = this.lineNo;
     const o = parseOpts(optStr, ['stack', 'labels'], ['x', 'from', 'to', 'at', 'focus']);
     this.strayOptions('chart', o, [...o.words, ...o.quoted], col);
-    this.unknownKeys('chart', 'chart range', o, CHART_OPTIONS.range, col);
+    this.unknownKeys('chart', 'chart range', o, CHART_OPTIONS.range, col, ['mark']);
     const x = this.requireCol(d, o.kv.x ?? d.columns[0], col);
     if (x === null) return;
     if (!o.kv.from || !o.kv.to) {

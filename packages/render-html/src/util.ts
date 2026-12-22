@@ -212,17 +212,13 @@ export function breakable(s: string): { text: string; gap: ' ' | '' }[] {
     let run = '';
     let gap = ' ' as ' ' | '';
     const push = (text: string) => {
-      if (text) out.push({ text, gap });
-      if (text) gap = '';
+      if (!text) return;
+      out.push({ text, gap });
+      gap = '';
     };
     for (const ch of word) {
       // Closing punctuation stays with the character before it, so no line starts with one.
-      if (
-        /[\u3001\u3002\uff0c\uff0e\uff1a\uff1b\uff01\uff1f\uff09\u300d\u300f\u3011\u30fc]/.test(ch) &&
-        run === '' &&
-        out.length &&
-        gap === ''
-      )
+      if (/[\u3001\u3002\uff0c\uff0e\uff1a\uff1b\uff01\uff1f\uff09\u300d\u300f\u3011\u30fc]/.test(ch) && run === '' && gap === '')
         out[out.length - 1].text += ch;
       else if (FULL_WIDTH.test(ch)) {
         push(run);
@@ -263,17 +259,21 @@ export function slug(s: string): string {
   return Array.from(id).slice(0, 60).join('') || 'section';
 }
 
-/** Ids the compiler gives to something other than a heading: the end of the contents bar, a decision, and the parts of a chart or a diagram (`c1w-t`, `d3-a`). */
-const RESERVED_ID = /^(contents-end|dc\d+|[cd]\d+[a-z]?-[a-z])$/;
+/**
+ * The ids the compiler gives to something other than a heading: the end of the contents bar, the shell's data, a decision, and the parts of
+ * a chart or a diagram (`c1w-t`, `d3-a-bad`). A new kind of id must fit it; `page-output.test.ts` checks every id of a page with each.
+ */
+const RESERVED_ID = /^(contents-end|lede-shell|dc\d+|[cd]\d+[a-z]?-[a-z].*)$/;
 
 /**
- * `base`, else `base-2`, `base-3`, ...: an id that is not `taken` and that the compiler does not keep for itself. The number is found by
- * doubling and then halving, not by counting, so a page of ten thousand equal headings does not take a minute; in an unbroken run of
- * numbers it is the next one.
+ * `base`, else `base-2`, `base-3`, ...: an id that is not `taken`. One the compiler keeps for itself starts with `section-` instead. The
+ * number is found by doubling and then halving, not by counting, so a page of ten thousand equal headings does not take a minute; in
+ * an unbroken run of numbers it is the next one.
  */
 export function freeId(base: string, taken: (id: string) => boolean): string {
-  const used = (n: number) => taken(`${base}-${n}`) || RESERVED_ID.test(`${base}-${n}`);
-  if (!taken(base) && !RESERVED_ID.test(base)) return base;
+  if (RESERVED_ID.test(base)) base = `section-${base}`;
+  if (!taken(base)) return base;
+  const used = (n: number) => taken(`${base}-${n}`);
   let free = 2;
   while (used(free)) free *= 2;
   // `below` is used, or is 1, which stands for `base` itself.

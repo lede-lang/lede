@@ -49,6 +49,12 @@ test('check and build report a file that is not UTF-8, and a data file that is n
   assert.match(q.stdout + q.stderr, /d\.csv: the text is not valid UTF-8/);
 });
 
+test('the oldest Node the command accepts is the one its package names', () => {
+  const read = (p: string) => readFileSync(new URL(p, import.meta.url), 'utf8');
+  const [, major, minor] = /NODE_MIN = \[(\d+), (\d+)\]/.exec(read('../src/cli.ts')) ?? [];
+  assert.equal((JSON.parse(read('../package.json')) as { engines: { node: string } }).engines.node, `>=${major}.${minor}`);
+});
+
 test('a reader that closes the pipe early ends the build without a stack trace', { skip: process.platform === 'win32' }, async () => {
   const dir = mkdtempSync(join(tmpdir(), 'lede-pipe-'));
   writeFileSync(join(dir, 'p.lede'), `# Long\n\n${'A paragraph of text.\n\n'.repeat(20000)}`);

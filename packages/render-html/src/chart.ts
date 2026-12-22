@@ -165,8 +165,7 @@ function seriesOf(c: ChartBlock, d: DataSet): { xs: string[]; series: Series[] }
 }
 
 /** The class that dashes a line of a line chart, so its series are told apart without their colours; the first line stays solid. */
-const dashOf = (c: ChartBlock, series: Series[], j: number): string =>
-  c.kind === 'line' && series.length > 1 && j > 0 ? ` ln${((j - 1) % 3) + 2}` : '';
+const dashOf = (c: ChartBlock, j: number): string => (c.kind === 'line' && j > 0 ? ` ln${((j - 1) % 3) + 2}` : '');
 
 /** Renders a chart as a figure holding a wide and a narrow SVG (CSS shows one), a legend and a data table. */
 export interface ChartOpts {
@@ -189,7 +188,7 @@ export function renderChart(c: ChartBlock, d: DataSet, uid: string, opts: ChartO
   const hatched = hatchSet(c, xs);
   const legend =
     series.length > 1
-      ? `<div class="legend" aria-hidden="true">${series.map((s, j) => `<span><i class="${s.cls}${dashOf(c, series, j)}"></i>${esc(s.name)}</span>`).join('')}${hatched.size ? '<span><i class="hatch-k"></i>estimate</span>' : ''}</div>`
+      ? `<div class="legend" aria-hidden="true">${series.map((s, j) => `<span><i class="${s.cls}${dashOf(c, j)}"></i>${esc(s.name)}</span>`).join('')}${hatched.size ? '<span><i class="hatch-k"></i>estimate</span>' : ''}</div>`
       : '';
   const label = plain(c.title ?? `${c.kind} chart of ${c.y.join(', ')}`);
   currentFormat = valueFormat(series.flatMap((x) => x.values).filter((v): v is number => v !== null));
@@ -704,7 +703,7 @@ function svg(
           .join(' ');
         out.push(`<polygon class="${s.cls} area" fill="currentColor" points="${line} ${back}"/>`);
       }
-      out.push(`<polyline class="${s.cls} line${dashOf(c, series, j)}" fill="none" stroke="currentColor" points="${line}"/>`);
+      out.push(`<polyline class="${s.cls} line${dashOf(c, j)}" fill="none" stroke="currentColor" points="${line}"/>`);
       if (n <= 16 && c.kind === 'line') {
         for (const [px, py] of pts.slice(0, -1))
           out.push(`<circle class="${s.cls} pt" cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="3" fill="currentColor"/>`);
