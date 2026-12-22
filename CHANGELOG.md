@@ -1,5 +1,10 @@
 # Changelog
 
+## <small>0.2.21 (2026-12-22)</small>
+
+* fix: keep charts inside their plot, and mend what a full scan found (#70) ([5f40880](https://github.com/lede-lang/lede/commit/5f40880)), closes [#70](https://github.com/lede-lang/lede/issues/70)
+* docs: point the Sponsor button at the AndrewChemis profile (#68) ([018378d](https://github.com/lede-lang/lede/commit/018378d)), closes [#68](https://github.com/lede-lang/lede/issues/68)
+
 ## <small>0.2.20 (2026-12-22)</small>
 
 * fix(skill): name the compiler version the skill needs, and stop teaching @fonts (#69) ([d1cb9c7](https://github.com/lede-lang/lede/commit/d1cb9c7)), closes [#69](https://github.com/lede-lang/lede/issues/69)
