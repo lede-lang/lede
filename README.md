@@ -4,6 +4,7 @@
 [![npm](https://img.shields.io/npm/v/%40lede-lang%2Fcli?label=%40lede-lang%2Fcli)](https://www.npmjs.com/package/@lede-lang/cli)
 [![Release](https://img.shields.io/github/v/release/lede-lang/lede)](https://github.com/lede-lang/lede/releases/latest)
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
+[![Sponsor](https://img.shields.io/badge/sponsor-AndrewChemis-ea4aaa?logo=githubsponsors)](https://github.com/sponsors/AndrewChemis)
 
 Ask a model for a report or a dashboard and it writes thousands of tokens of HTML and CSS that you pay for, wait for and
 cannot easily review, while Markdown is cheap but cannot draw a chart or a diagram. Lede (lede-lang) is the line format the
@@ -256,7 +257,7 @@ pages should do, see [docs/when-not-to-use.md](docs/when-not-to-use.md).
 
 - Questions and ideas: [Discussions](https://github.com/lede-lang/lede/discussions).
 - Bugs, and pages you could not write: [issues](https://github.com/lede-lang/lede/issues/new/choose).
-- If Lede saves you time, you can sponsor the work with the Sponsor button at the top of the repository.
+- If Lede saves you time, you can [sponsor the work on GitHub](https://github.com/sponsors/AndrewChemis).
 
 Read [CONTRIBUTING.md](CONTRIBUTING.md) first; it covers the tests, the documents that must stay in step and the commit format.
 Everyone taking part follows the [Code of Conduct](CODE_OF_CONDUCT.md). Report a vulnerability through [SECURITY.md](SECURITY.md).
