@@ -10,6 +10,15 @@ a release whose runtime changed says so in its notes with a `Shell runtime SHA-2
 base64), so a host that pins it by hand moves the pin then and at no other time. A service that renders pages from others builds without
 `--shell` (see [docs/when-not-to-use.md](docs/when-not-to-use.md)).
 
+What a page can reach on the machine that builds it: `lede build` reads files a document names (`data x < file.csv`, local images, the
+parts of a page of tabs) only in the document's own folder and below, with symbolic links resolved, and says "outside" without saying whether the file
+exists. A document that reads anything else is a vulnerability too. `@lede-lang/html` reads no files at all.
+
+What a page can cost: a source and each file it names are held to 5 MiB, and a flow diagram to 200 nodes and a bounded number of edges
+([spec](spec/lede-0.1.md) §9, Limits), so a hostile page is refused rather than run for minutes. A source inside those limits that takes more than a few
+seconds or runs out of memory is a bug we want to hear about. A service that builds pages from others should still run each build in its own process with a time
+limit, and accept less than 5 MiB if its pages are shorter.
+
 Report privately through GitHub's "Report a vulnerability" on this repository's Security tab, or email security@ledelang.dev. Do not open a
 public issue. Include the `.lede` source, the compiled HTML and the browser you saw it in. Expect a first
 reply within 3 working days.

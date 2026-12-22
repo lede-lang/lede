@@ -50,6 +50,9 @@ import { AA_NON_TEXT, AA_TEXT, HEX_COLOR, accentContrast, accentTheme } from './
 import { browserUrl, httpsUrlProblem, imageSrcKind } from './url.ts';
 import { STATUS_TONES, readFact, readStatus } from './meta.ts';
 import { walkBlocks } from './walk.ts';
+import { FONT_NAMES, PALETTE_NAMES } from './palette.ts';
+import { SOURCE_MAX, diagramExcess } from './limits.ts';
+import { nearest } from './nearest.ts';
 
 /**
  * Callbacks for a streaming consumer, the second argument of `new LedeParser` (`LedeStream.events` installs them). Each runs after
@@ -88,6 +91,9 @@ export interface ParseOptions {
   themed?: boolean;
 }
 
+/** The line under a Markdown table's header: `|---|:--:|`, with or without the outer pipes. */
+const MARKDOWN_RULE = /^\|?\s*(?::?-{2,}:?\s*\|\s*)+(?::?-{2,}:?)?$/;
+
 export const KEYWORDS = [
   'data',
   'chart',
@@ -120,11 +126,23 @@ export const META_KEYS = [
   'lang',
   'width',
   'fonts',
+  'palette',
+  'toc',
   'status',
   'meta',
   'image',
   'canonical',
 ];
+/** The meta keys that take one of a few words (spec §4.3). A value is read without regard to case; another is W `meta-value`. */
+const META_VALUES: ReadonlyMap<string, { allowed: readonly string[]; otherwise: string }> = new Map([
+  ['theme', { allowed: ['light', 'dark'], otherwise: "the reader's own setting is used" }],
+  ['width', { allowed: ['wide', 'narrow'], otherwise: 'the width follows the content' }],
+  ['fonts', { allowed: FONT_NAMES, otherwise: 'editorial is used' }],
+  ['palette', { allowed: PALETTE_NAMES, otherwise: 'paper is used' }],
+  ['toc', { allowed: ['on', 'off'], otherwise: 'a page with four or more sections gets one' }],
+]);
+/** A language tag as `<html lang>` takes it: `en`, `pt-BR`, `zh-Hant`. */
+export const LANG_TAG = /^[a-z]{2,3}(-[A-Za-z0-9]{1,8})*$/;
 /**
  * The kind words of a `!` note (spec §4.7, D80), lower case, to the tone each sets: `good` (green) or `info` (blue). The renderer
  * reads the same map, and a Map keeps `constructor` an ordinary word.
@@ -158,6 +176,16 @@ const commaList = (s: string): string[] =>
 /** What follows a node id that starts an edge: an arrow, or a comma before the next id. A statement word before one is a node's id. */
 const EDGE_NEXT = /^(?:<->|-->|->|-x->|-x-\s|,)/;
 const CHART_KINDS: ChartKind[] = ['line', 'area', 'bar', 'hbar', 'range', 'donut'];
+type OptionKind = 'chart' | 'table' | 'diagram' | 'decision' | 'grid';
+/**
+ * The `key=` options each kind of chart line reads. A key of another kind that has a message of its own (`mark=` on a donut or a range)
+ * is listed with it, so the line gets that message and not two.
+ */
+const CHART_OPTIONS = {
+  plot: ['x', 'y', 'title', 'unit', 'labels', 'focus', 'target', 'mark', 'hatch', 'min', 'max'],
+  range: ['x', 'from', 'to', 'at', 'title', 'unit', 'focus', 'target', 'bands', 'min', 'max', 'mark'],
+  donut: ['x', 'y', 'title', 'unit', 'focus', 'labels', 'target', 'mark', 'hatch', 'min', 'max'],
+} as const;
 /**
  * A keyword, or `html` (a line starting `html:` is a raw block): no decision or diagram may take it as a name. `decision` is not one:
  * it is a keyword line only in its declaration shape, and `diagram decision` was a valid page before decisions existed.
@@ -375,6 +403,8 @@ export class LedeParser {
   /** The open alt/opt frame per sequence diagram, and how many rejected nested openers still await their `end`. */
   private seq = new WeakMap<DiagramBlock, { open: DiagramFrame | null; skip: number }>();
   private lineNo = 0;
+  /** Characters read so far. Past `SOURCE_MAX` the rest of the document is left out, with one error. */
+  private size = 0;
   /** The level of the last heading as written (before the `heading-depth` clamp), for W `heading-skip`; null before the first. */
   private lastHeading: number | null = null;
   /** Each tab's path, without a leading `./`, to the line that named it (spec §4.21). */
@@ -406,6 +436,13 @@ export class LedeParser {
   pushLine(raw: string): Block[] {
     this.out = [];
     this.lineNo++;
+    if (this.size > SOURCE_MAX) return this.out;
+    this.size += raw.length + 1;
+    if (this.size > SOURCE_MAX) {
+      const limit = `${SOURCE_MAX / 1024 / 1024} MB`;
+      this.diag('error', 'source-size', `the document is longer than ${limit}; it is read up to here`, this.lineNo, 1, { max: SOURCE_MAX });
+      return this.out;
+    }
     raw = raw.replace(/\r$/, '');
     if (this.fence) {
       this.fenceLine(raw);
@@ -443,8 +480,26 @@ export class LedeParser {
     this.checkEditors();
     this.checkAccent();
     this.checkExport();
+    this.checkDiagrams();
     resolve(this.doc);
     return this.doc;
+  }
+
+  /** E `diagram-size` for each flow diagram too large to lay out in a bounded time (`diagramExcess`, D94). */
+  private checkDiagrams(): void {
+    for (const d of this.diagrams.values()) {
+      const over = diagramExcess(d);
+      if (!over) continue;
+      const many = over.what === 'nodes' ? `${over.count} nodes` : `${over.count} edges between ${d.nodes.length} nodes`;
+      this.diag(
+        'error',
+        'diagram-size',
+        `diagram ${d.name} has ${many}, more than the ${over.max} a flow diagram is laid out with; split it into smaller diagrams`,
+        d.line,
+        1,
+        { name: d.name, ...over },
+      );
+    }
   }
 
   /**
@@ -581,6 +636,26 @@ export class LedeParser {
     this.diag('warning', 'meta-url', `@${key} takes an absolute https:// URL (got "${value}"); ${dropped}`, L, col, { key, value, kind });
   }
 
+  /** A meta key that takes one of a few words: the value is kept in lower case, or is W `meta-value` and has no effect. */
+  private wordMeta(key: string, value: string, L: number, col: number): void {
+    const words = META_VALUES.get(key);
+    if (!words) return;
+    const word = value.toLowerCase();
+    if (words.allowed.includes(word)) this.doc.meta[key] = word;
+    else this.metaValue(key, value, `one of ${words.allowed.join(', ')}`, words.otherwise, L, col, { allowed: [...words.allowed] });
+    if (key === 'palette' && this.opts.themed)
+      this.diag('warning', 'theme-override', '@palette is ignored: the --theme file sets the colours', L, col, { key });
+  }
+
+  private langMeta(value: string, L: number, col: number): void {
+    if (!LANG_TAG.test(value))
+      this.metaValue('lang', value, 'a language tag such as en, de or pt-BR', 'the page is marked as English', L, col);
+  }
+
+  private metaValue(key: string, value: string, takes: string, otherwise: string, L: number, col: number, more: object = {}): void {
+    this.diag('warning', 'meta-value', `@${key} takes ${takes} (got "${value}"); ${otherwise}`, L, col, { key, value, ...more });
+  }
+
   // ------------------------------------------------------------ accent (D49)
 
   private accentMeta(v: string, L: number, col: number): void {
@@ -605,7 +680,7 @@ export class LedeParser {
     const accent = this.doc.meta.accent;
     if (!this.accentAt || !accent) return;
     const theme = accentTheme(this.doc.meta.theme);
-    const c = accentContrast(accent, theme);
+    const c = accentContrast(accent, theme, this.doc.meta.palette);
     if (!c || c.ratio >= AA_TEXT) return;
     const surface = { bg: 'page background', surface: 'card surface', 'accent-tint': 'note tint' }[c.against] ?? c.against;
     const marks = c.ratio < AA_NON_TEXT ? `; borders and bars need ${AA_NON_TEXT}:1 and miss that too` : '';
@@ -660,6 +735,16 @@ export class LedeParser {
         lead + 1,
       );
     }
+    // Markdown's own table is read as prose, pipes and all (D94). Its rule line is the one line of it nothing else looks like.
+    if (MARKDOWN_RULE.test(s)) {
+      this.diag(
+        'warning',
+        'markdown-table',
+        'a Markdown table is read as text; write `table = A | B`, then one `: a | b` line per row',
+        L,
+        lead + 1,
+      );
+    }
     if (fm) {
       this.flush();
       this.fence = { ticks: fm[1].length, raw: fm[2] === '=', lang: fm[3], numbered: fm[4] !== undefined, lines: [], line: L };
@@ -681,6 +766,8 @@ export class LedeParser {
       else if (key === 'meta') this.factMeta(value, L, lead + 1);
       else this.doc.meta[key] = value;
       if (key === 'accent') this.accentMeta(value, L, lead + 1);
+      if (key === 'lang') this.langMeta(value, L, lead + 1);
+      this.wordMeta(key, value, L, lead + 1);
       if (key === 'image' || key === 'canonical') this.urlMeta(key, value, L, lead + 1);
       return;
     }
@@ -1041,6 +1128,8 @@ export class LedeParser {
           this.diag('error', 'grid-columns', 'grid needs a column count from 1 to 4, e.g. `grid 2`', L, col);
           return;
         }
+        this.strayOptions('grid', { ...o, words: o.words.slice(1) }, [...o.words.slice(1), ...o.quoted], col);
+        this.unknownKeys('grid', 'grid', o, ['count'], col);
         const count = o.kv.count !== undefined ? Number(o.kv.count) : n;
         if (!Number.isInteger(count) || count < 1) {
           this.diag('error', 'grid-count', 'grid count= must be a positive integer', L, col);
@@ -1245,14 +1334,27 @@ export class LedeParser {
    * W `<kind>-option` for each word the options of a chart, diagram or decision line do not take, saying what was probably meant when the
    * word spilled out of an unquoted value, and for a `"` that is never closed.
    */
-  private strayOptions(kind: 'chart' | 'diagram' | 'decision', o: Opts, stray: string[], col: number): void {
+  private strayOptions(kind: Exclude<OptionKind, 'table'>, o: Opts, stray: string[], col: number): void {
     for (const w of spilled(o, stray))
       this.diag('warning', `${kind}-option`, `ignored ${kind} option "${w.text}"${w.hint}`, this.lineNo, col);
     this.openQuotes(kind, o, col);
   }
 
+  /**
+   * W `<kind>-option` for each `key=` the line does not take, with the nearest one it does. An option that is read and dropped is a
+   * page that differs from what was written, so it is never silent (D94).
+   */
+  private unknownKeys(kind: OptionKind, what: string, o: Opts, known: readonly string[], col: number): void {
+    for (const key of Object.keys(o.kv)) {
+      if (known.includes(key)) continue;
+      const near = nearest(known, key);
+      const hint = near ? `; did you mean ${near}=?` : known.length ? ` (options: ${known.map((k) => `${k}=`).join(' ')})` : '';
+      this.diag('warning', `${kind}-option`, `${what} takes no ${key}=; ignored${hint}`, this.lineNo, col);
+    }
+  }
+
   /** W `<kind>-option` for a `"` in an option list that is never closed: the options after it were read as its text. */
-  private openQuotes(kind: 'chart' | 'table' | 'diagram' | 'decision', o: Opts, col: number): void {
+  private openQuotes(kind: OptionKind, o: Opts, col: number): void {
     if (o.unclosed !== null)
       this.diag(
         'warning',
@@ -1917,6 +2019,7 @@ export class LedeParser {
     }
     const o = parseOpts(optStr, ['stack', 'labels'], ['x', 'y', 'focus']);
     this.strayOptions('chart', o, [...o.words, ...o.quoted], col);
+    this.unknownKeys('chart', `chart ${kind}`, o, CHART_OPTIONS.plot, col);
     const x = this.requireCol(d, o.kv.x ?? d.columns[0], col);
     if (x === null) return;
     let y: string[];
@@ -2055,6 +2158,7 @@ export class LedeParser {
     const L = this.lineNo;
     const o = parseOpts(optStr, ['stack', 'labels'], ['x', 'y', 'focus']);
     this.strayOptions('chart', o, [...o.words, ...o.quoted], col);
+    this.unknownKeys('chart', 'chart donut', o, CHART_OPTIONS.donut, col);
     const refused = [
       ...(o.flags.includes('stack') ? ['stack'] : []),
       ...['mark', 'target', 'min', 'max', 'hatch', 'labels'].filter((k) => o.kv[k] !== undefined).map((k) => `${k}=`),
@@ -2153,6 +2257,7 @@ export class LedeParser {
     const L = this.lineNo;
     const o = parseOpts(optStr, ['stack', 'labels'], ['x', 'from', 'to', 'at', 'focus']);
     this.strayOptions('chart', o, [...o.words, ...o.quoted], col);
+    this.unknownKeys('chart', 'chart range', o, CHART_OPTIONS.range, col);
     const x = this.requireCol(d, o.kv.x ?? d.columns[0], col);
     if (x === null) return;
     if (!o.kv.from || !o.kv.to) {
@@ -2356,6 +2461,7 @@ export class LedeParser {
       this.diag('warning', 'table-option', `ignored table option "${w}"${hint}`, L, col);
     }
     this.openQuotes('table', o, col);
+    this.unknownKeys('table', 'table', o, TABLE_OPTIONS, col);
     let cols: string[] | null = null;
     if (o.kv.cols) {
       cols = this.requireCols(d, commaList(o.kv.cols), col);
@@ -2738,6 +2844,7 @@ export class LedeParser {
     this.clash('diagram', name, col);
     const o = parseOpts(rest.slice(t[1]?.offset ?? rest.length), ['flow', 'sequence']);
     this.strayOptions('diagram', o, o.words, col);
+    this.unknownKeys('diagram', 'diagram', o, ['dir', 'title'], col);
     const kind = o.flags.includes('sequence') ? 'sequence' : 'flow';
     const dirRaw = (o.kv.dir ?? (kind === 'sequence' ? 'LR' : 'TB')).toUpperCase();
     const dir = (['LR', 'TB', 'RL', 'BT'].includes(dirRaw) ? dirRaw : 'TB') as DiagramBlock['dir'];

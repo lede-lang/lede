@@ -54,13 +54,13 @@ export function flooredRatio(a: readonly number[], b: readonly number[]): number
 
 /**
  * The lowest contrast of `accent` against the theme's surfaces (`flooredRatio`). A translucent accent is composited over each
- * surface first, which is what the browser paints. Null when `accent` is not a hex color.
+ * surface first, which is what the browser paints. The surfaces are those of `palette`, the house one when it is missing. Null when `accent` is not a hex color.
  */
-export function accentContrast(accent: string, theme: ThemeName): { ratio: number; against: string } | null {
+export function accentContrast(accent: string, theme: ThemeName, palette?: string): { ratio: number; against: string } | null {
   const fg = parseHex(accent);
   if (!fg) return null;
   let worst: { ratio: number; against: string } | null = null;
-  for (const [name, hex] of Object.entries(THEME_SURFACES[theme])) {
+  for (const [name, hex] of Object.entries(paletteSurfaces(palette, theme))) {
     const bg = parseHex(hex)!;
     const a = fg[3];
     const painted = [0, 1, 2].map((i) => fg[i] * a + bg[i] * (1 - a));
@@ -80,8 +80,8 @@ export function accentTheme(theme: string | undefined): ThemeName {
  * Anything else, a failing color included, is null and the house accent is used, so the page's text contrast never
  * depends on a writer's choice. The parser warns on exactly the colors this refuses (`accent-contrast`).
  */
-export function usableAccent(accent: string | undefined, theme: string | undefined): string | null {
+export function usableAccent(accent: string | undefined, theme: string | undefined, palette?: string): string | null {
   if (!accent) return null;
-  const c = accentContrast(accent, accentTheme(theme));
+  const c = accentContrast(accent, accentTheme(theme), palette);
   return c && c.ratio >= AA_TEXT ? accent : null;
 }

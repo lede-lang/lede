@@ -14,7 +14,7 @@ import {
 } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { dirname, resolve, basename, join } from 'node:path';
-import { text as readAll } from 'node:stream/consumers';
+import { buffer as readAll } from 'node:stream/consumers';
 import {
   parse,
   fix,
@@ -29,6 +29,7 @@ import {
   tabsOf,
   ThemeFileError,
   THEME_MAX_BYTES,
+  nearest,
   type Diagnostic,
   type ExternalFinding,
   type ExternalOptions,
@@ -37,6 +38,7 @@ import {
   type ThemeTokens,
 } from '@lede-lang/core';
 import { fileLoader, readConfined, Unreachable } from './confine.ts';
+import { EncodingError, decode } from './text.ts';
 import { attachIcons, loadPack, PackFileError, type Pack } from './icons.ts';
 import { DEFAULT_IMAGE_MAX, inlineImages } from './images.ts';
 
@@ -233,7 +235,17 @@ const sha256 = (text: string): string => createHash('sha256').update(text).diges
  * the document's `@accent` is ignored, with W `theme-override`.
  */
 async function load(file: string, opts: LoadOptions = {}): Promise<LoadedPage> {
-  const src = file === '-' ? await readAll(process.stdin) : readFileSync(file, 'utf8');
+  const bytes = file === '-' ? await readAll(process.stdin) : readFileSync(file);
+  let src: string;
+  try {
+    src = decode(bytes);
+  } catch (e) {
+    if (!(e instanceof EncodingError)) throw e;
+    // Nothing of the file is read or echoed: what it holds is not the text its writer sees.
+    const unread = loadText(file, nameOf(file), '', opts);
+    unread.doc.diagnostics.push({ severity: 'error', code: 'encoding', message: e.message, line: 1, col: 1, detail: { kind: e.kind } });
+    return { ...unread, tabs: [], parts: [], partFiles: [] };
+  }
   const page = loadText(file, nameOf(file), src, opts);
   const parts: Loaded[] = [];
   const partFiles: string[] = [];
@@ -544,6 +556,16 @@ async function watchFile(file: string, target: string, flags: Set<string>, input
  * `lede check`: print every diagnostic (or the JSON), repair first under --fix, and exit 1 if any is an error. With `--external`, what
  * the page gives away is reported too, as warnings, and any of it is also exit 1; under --fix it is replaced after the other repairs.
  */
+/** The text of `file` for `--fix`, or null when it is not UTF-8: there is nothing to repair, and `load` reports why. */
+function textOf(file: string): string | null {
+  try {
+    return decode(readFileSync(file));
+  } catch (e) {
+    if (e instanceof EncodingError) return null;
+    throw e;
+  }
+}
+
 async function check(files: string[], flags: Set<string>, inputs: Inputs, allow: string[]): Promise<number> {
   const brand = inputs.theme;
   const external: ExternalOptions | null = flags.has('--external') ? { allow } : null;
@@ -565,8 +587,8 @@ async function check(files: string[], flags: Set<string>, inputs: Inputs, allow:
   for (const f of files) {
     const dry = flags.has('--dry-run');
     // Under --fix a file is rewritten in place; stdin was refused before we got here, so `f` is a real path.
-    if (flags.has('--fix') || dry) {
-      const before = readFileSync(f, 'utf8');
+    const before = flags.has('--fix') || dry ? textOf(f) : null;
+    if (before !== null) {
       const r = fix(before, parseOptions(f));
       const verb = dry ? 'would fix' : 'fixed';
       const found = external ? scanExternal(before, external) : [];
@@ -670,22 +692,9 @@ interface UsageError {
   usage: string | null;
 }
 
-/** Edit distance (insert, delete, replace), for the "did you mean" in an unknown option. */
-function distance(a: string, b: string): number {
-  let prev = Array.from({ length: b.length + 1 }, (_, j) => j);
-  for (let i = 1; i <= a.length; i++) {
-    const row = [i];
-    for (let j = 1; j <= b.length; j++) row[j] = Math.min(prev[j] + 1, row[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
-    prev = row;
-  }
-  return prev[b.length];
-}
-
 function unknownOption(arg: string): string {
-  // A one-letter option such as -x is within two edits of -o and -h, which would be a guess about nothing.
-  const near = arg.length > 2 ? KNOWN_OPTIONS.map((f) => ({ f, d: distance(arg, f) })).filter((c) => c.d <= 2) : [];
-  near.sort((a, b) => a.d - b.d);
-  return `unknown option ${arg}${near.length ? `; did you mean ${near[0].f}?` : ''}`;
+  const near = nearest(KNOWN_OPTIONS, arg);
+  return `unknown option ${arg}${near ? `; did you mean ${near}?` : ''}`;
 }
 
 /** The options that name one file or folder, and what the usage error calls it. */
@@ -871,8 +880,20 @@ async function main(argv: string[]): Promise<number> {
   return 2;
 }
 
+/** The oldest Node this runs on, as `engines` in package.json says. Below it the renderer's dependencies fail to load, with a stack trace. */
+const NODE_MIN = [22, 12] as const;
+const [nodeMajor, nodeMinor] = process.versions.node.split('.').map(Number);
+const nodeTooOld = nodeMajor < NODE_MIN[0] || (nodeMajor === NODE_MIN[0] && nodeMinor < NODE_MIN[1]);
+
+// `lede build page.lede | head`: the reader has what it wanted and closed the pipe, which is not a failure to report.
+process.stdout.on('error', (e: NodeJS.ErrnoException) => {
+  if (e.code !== 'EPIPE') throw e;
+  process.exit();
+});
+
 // exitCode, not exit(): exit() ends the process before a piped stdout drains, and macOS pipes hold only 64 KiB.
 try {
+  if (nodeTooOld) throw new Error(`Node ${NODE_MIN.join('.')} or later is needed; this is Node ${process.versions.node}`);
   process.exitCode = await main(process.argv.slice(2));
 } catch (e) {
   process.stderr.write(failure(e));
