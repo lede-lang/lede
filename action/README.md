@@ -3,8 +3,7 @@
 A composite action that builds `.lede` files to self-contained HTML pages with the `lede` CLI. It lives in this repository's
 `action/` folder, so it is used as `lede-lang/lede/action@<ref>`.
 
-Not released yet: no tag of this repository contains `action/` until a release that includes it is cut. Until then use a commit
-SHA or a branch of a checkout that has it.
+Use a version tag of this repository (`@v0.2.18`) or a commit SHA. Every tag from v0.2.6 on has the action.
 
 Why a subfolder and not a root `action.yml`: a root manifest would turn the whole repository (a monorepo with a spec, a
 benchmark and four packages) into the action's identity and make every repository tag an action version. A subfolder keeps the
@@ -29,7 +28,8 @@ no remote image is loaded. A page that needs either is built by running the CLI 
 
 Empty means: the action's own release when it was referenced by a version tag (`@v0.2.4` runs `@lede-lang/cli@0.2.4`), and the
 latest published CLI for any other ref (a branch, a commit SHA, a major tag such as `v0`). The CLI on npm can lag this repository,
-so an action pinned to a commit builds with the newest published CLI, not with that commit's. Set `version` when the output must
+so an action pinned to a commit builds with the newest published CLI, not with that commit's, and a tag whose CLI is not on npm (yet) builds
+with the latest one after a warning. A `version` you set that npm does not have is an error, never replaced. Set `version` when the output must
 not change between runs.
 
 ### Safety of inputs
@@ -57,7 +57,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - uses: lede-lang/lede/action@main # pin a version tag or a SHA once one has the action
+      - uses: lede-lang/lede/action@v0.2.18 # or a commit SHA
         id: lede
         with:
           out-dir: _site
@@ -100,7 +100,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - uses: lede-lang/lede/action@main
+      - uses: lede-lang/lede/action@v0.2.18
         id: lede
       - uses: actions/upload-artifact@v4
         id: upload
@@ -151,7 +151,7 @@ jobs:
         with:
           ref: ${{ github.event.release.tag_name }}
           persist-credentials: false
-      - uses: lede-lang/lede/action@main
+      - uses: lede-lang/lede/action@v0.2.18
         id: lede
       - name: Attach
         env:

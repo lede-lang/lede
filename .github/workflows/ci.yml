@@ -79,3 +79,64 @@ jobs:
       # The gate is not in `pnpm test`; naming it here runs it beside the browser files.
       - name: Browser checks and the accessibility gate
         run: LEDE_REQUIRE_CHROME=1 pnpm test:browser test/a11y.test.ts
+
+  # The packages people install, on the systems and the oldest Node they are said to work on. The tarballs are built once, on Linux.
+  pack:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: 11
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22.18
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: node scripts/pack.ts tarballs
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: tarballs
+          path: tarballs
+          retention-days: 1
+
+  platforms:
+    needs: pack
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-24.04, node: 22.12.0 }
+          - { os: ubuntu-24.04, node: 24 }
+          - { os: windows-latest, node: 22.12.0 }
+          - { os: macos-latest, node: 24 }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: ${{ matrix.node }}
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: tarballs
+          path: tarballs
+      - name: Install the packed packages
+        run: |
+          mkdir app
+          echo '{"private":true}' > app/package.json
+          npm install --prefix app --no-audit --no-fund --ignore-scripts ./tarballs/*.tgz
+      - run: node test/smoke.mjs app
+      # The GitHub Action's script, with the published command it fetches.
+      - run: node action/build.mjs
+        env:
+          LEDE_FILES: examples/parity/*.lede
+          LEDE_VERSION: latest
