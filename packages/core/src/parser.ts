@@ -142,7 +142,7 @@ const META_VALUES: ReadonlyMap<string, { allowed: readonly string[]; otherwise: 
   ['toc', { allowed: ['on', 'off'], otherwise: 'a page with four or more sections gets one' }],
 ]);
 /** A language tag as `<html lang>` takes it: `en`, `pt-BR`, `zh-Hant`. */
-export const LANG_TAG = /^[a-z]{2,3}(-[A-Za-z0-9]{1,8})*$/;
+export const LANG_TAG = /^[a-z]{2,3}(-[a-z0-9]{1,8})*$/i;
 /**
  * The kind words of a `!` note (spec §4.7, D80), lower case, to the tone each sets: `good` (green) or `info` (blue). The renderer
  * reads the same map, and a Map keeps `constructor` an ordinary word.
@@ -639,7 +639,7 @@ export class LedeParser {
   /** A meta key that takes one of a few words: the value is kept in lower case, or is W `meta-value` and has no effect. */
   private wordMeta(key: string, value: string, L: number, col: number): void {
     const words = META_VALUES.get(key);
-    if (!words) return;
+    if (!words || !value) return;
     const word = value.toLowerCase();
     if (words.allowed.includes(word)) this.doc.meta[key] = word;
     else this.metaValue(key, value, `one of ${words.allowed.join(', ')}`, words.otherwise, L, col, { allowed: [...words.allowed] });
@@ -648,7 +648,7 @@ export class LedeParser {
   }
 
   private langMeta(value: string, L: number, col: number): void {
-    if (!LANG_TAG.test(value))
+    if (value && !LANG_TAG.test(value))
       this.metaValue('lang', value, 'a language tag such as en, de or pt-BR', 'the page is marked as English', L, col);
   }
 

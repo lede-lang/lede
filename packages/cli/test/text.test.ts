@@ -1,7 +1,7 @@
 // Bytes to text (D94): the CLI refuses a file it cannot read as UTF-8, and a closed pipe ends it quietly.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
@@ -41,6 +41,9 @@ test('check and build report a file that is not UTF-8, and a data file that is n
   assert.equal(d?.code, 'encoding');
   assert.deepEqual(d?.detail, { kind: 'invalid' });
   assert.equal(run('build', 'p.lede').status, 1);
+  writeFileSync(join(dir, 'good.html'), 'the last good page');
+  assert.equal(run('build', 'p.lede', '--force', '-o', 'good.html').status, 1);
+  assert.equal(readFileSync(join(dir, 'good.html'), 'utf8'), 'the last good page');
   const q = run('check', 'q.lede');
   assert.equal(q.status, 1);
   assert.match(q.stdout + q.stderr, /d\.csv: the text is not valid UTF-8/);

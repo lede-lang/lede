@@ -789,7 +789,7 @@ path named twice (`./` ignored) is E `tab-duplicate` `{path}`, and a thirteenth 
 (§9) reads them as it reads a `data` file, from the manifest's directory tree.
 
 The manifest's `@` keys are the page's: its title, masthead, palette, fonts, accent, theme, language, description and head tags, and
-`--theme` applies to every tab. A part's `@theme`, `@accent`, `@fonts`, `@lang`, `@description`, `@image` and `@canonical` are left
+`--theme` applies to every tab. A part's `@theme`, `@accent`, `@fonts`, `@palette`, `@toc`, `@lang`, `@description`, `@image` and `@canonical` are left
 out of the page of tabs, each W `tab-part-meta` `{key, part}` on its line in the part; its standalone page is unchanged. Its `@title`,
 `@subtitle`, `@author`, `@date`, `@meta`, `@status` and `@width` apply to its own tab, so a part's facts row is where its writer and
 review date go. A part may not hold tab lines (E `tab-nested` `{path}`, reported in the part). The tabs share one page, so a question name

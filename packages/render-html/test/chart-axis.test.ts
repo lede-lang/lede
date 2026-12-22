@@ -6,8 +6,9 @@ import { render } from '../src/index.ts';
 import { scaleFormat } from '../src/chart.ts';
 import { fmtNum, textWidth } from '../src/util.ts';
 
+/** The desktop drawing in the 46rem column, 640 units wide. */
 const wide = async (src: string): Promise<string> => {
-  const html = await render(parse(src), { fragment: true });
+  const html = await render(parse(`@width narrow\n${src}`), { fragment: true });
   return /<div class="chart-wide">(<svg[\s\S]*?<\/svg>)/.exec(html)?.[1] ?? '';
 };
 const nums = (svg: string, re: RegExp): number[] => [...svg.matchAll(re)].map((m) => Number(m[1]));

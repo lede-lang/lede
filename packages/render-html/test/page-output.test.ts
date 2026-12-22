@@ -57,6 +57,8 @@ test('each palette and set of faces changes the page, and the defaults are the p
 
 test('a page in a right-to-left language is laid out from the right, and code in it is not', async () => {
   for (const lang of ['ar', 'he', 'fa-IR', 'ur']) assert.match(await html(`@lang ${lang}\n# T\n`), /<html [^>]*dir="rtl"/, lang);
+  assert.match(await html('@lang AR\n# T\n'), /<html lang="AR" dir="rtl">/);
+  assert.match(await html('@lang ar_EG!\n# T\n'), /<html lang="en">/);
   for (const lang of ['en', 'ja', 'de']) assert.ok(!(await html(`@lang ${lang}\n# T\n`)).includes('dir="rtl"'), lang);
 });
 
@@ -77,6 +79,12 @@ test('a heading never takes an id the compiler gives to something else', () => {
     freeId('results', (id) => id === 'results' || id === 'results-2'),
     'results-3',
   );
+  // Ten thousand equal headings are numbered in order, without counting up from 2 for each.
+  const seen = new Set<string>();
+  let asked = 0;
+  for (let i = 0; i < 10000; i++) seen.add(freeId('a', (id) => (asked++, seen.has(id))));
+  assert.equal([...seen].at(-1), 'a-10000');
+  assert.ok(asked < 400_000, `${asked} lookups`);
 });
 
 test('Chinese and Japanese text is measured full width and wraps between characters', () => {
@@ -113,5 +121,6 @@ test('the lines after the first are told apart by dashes as well as colour', asy
 test('settings that do nothing are warned about, and the ones that work are not', () => {
   const codes = (src: string) => parse(src).diagnostics.map((d) => d.code);
   assert.deepEqual(codes('@palette Plum\n@fonts SLAB\n@toc ON\n# T\n'), []);
+  assert.deepEqual(codes('@palette\n@theme\n@lang\n# T\n'), []);
   assert.deepEqual(codes('@palette mauve\n# T\n'), ['meta-value']);
 });

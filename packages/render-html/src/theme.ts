@@ -446,7 +446,7 @@ blockquote cite{display:block;font:600 13px/1.4 var(--ui);font-style:normal;colo
 .note.danger b.nl{color:var(--bad)}
 .note.good{background:var(--good-bg);border-color:color-mix(in srgb,var(--good) 35%,var(--surface));border-inline-start-color:var(--good)}
 .note.good b.nl{color:var(--good)}
-.pill{display:inline-block;font-size:12.5px;font-weight:600;line-height:1.4;padding:1px 8px 1px 18px;border-radius:999px;position:relative;white-space:nowrap;background:var(--info-bg);color:var(--fg2)}
+.pill{display:inline-block;font-size:12.5px;font-weight:600;line-height:1.4;padding-block:1px;padding-inline:18px 8px;border-radius:999px;position:relative;white-space:nowrap;background:var(--info-bg);color:var(--fg2)}
 .pill::before{content:"";position:absolute;inset-inline-start:7px;top:50%;width:6px;height:6px;margin-top:-3px;border-radius:50%;background:currentColor}
 .pill.good{background:var(--good-bg);color:var(--good)} .pill.warn{background:var(--warn-bg);color:var(--warn)} .pill.bad{background:var(--bad-bg);color:var(--bad)}
 .pill.info{background:var(--accent-tint);color:var(--accent-ink)}

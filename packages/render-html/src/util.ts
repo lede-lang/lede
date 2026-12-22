@@ -266,11 +266,23 @@ export function slug(s: string): string {
 /** Ids the compiler gives to something other than a heading: the end of the contents bar, a decision, and the parts of a chart or a diagram (`c1w-t`, `d3-a`). */
 const RESERVED_ID = /^(contents-end|dc\d+|[cd]\d+[a-z]?-[a-z])$/;
 
-/** `base`, else `base-2`, `base-3`, ...: the first id that is not `taken` and that the compiler does not keep for itself. */
+/**
+ * `base`, else `base-2`, `base-3`, ...: an id that is not `taken` and that the compiler does not keep for itself. The number is found by
+ * doubling and then halving, not by counting, so a page of ten thousand equal headings does not take a minute; in an unbroken run of
+ * numbers it is the next one.
+ */
 export function freeId(base: string, taken: (id: string) => boolean): string {
-  let id = base;
-  for (let n = 2; taken(id) || RESERVED_ID.test(id); n++) id = `${base}-${n}`;
-  return id;
+  const used = (n: number) => taken(`${base}-${n}`) || RESERVED_ID.test(`${base}-${n}`);
+  if (!taken(base) && !RESERVED_ID.test(base)) return base;
+  let free = 2;
+  while (used(free)) free *= 2;
+  // `below` is used, or is 1, which stands for `base` itself.
+  for (let below = Math.floor(free / 2); free - below > 1;) {
+    const mid = (below + free) >> 1;
+    if (used(mid)) below = mid;
+    else free = mid;
+  }
+  return `${base}-${free}`;
 }
 
 export function fmtNum(v: number): string {

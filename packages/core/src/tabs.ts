@@ -8,7 +8,7 @@ import { fieldsOf } from './fields.ts';
  * are left out of it with W `tab-part-meta` (its standalone page is unchanged). A part's `title`, `subtitle`, `author`, `date`, `meta`,
  * `status` and `width` apply to its own tab.
  */
-export const PART_PAGE_KEYS = ['theme', 'accent', 'fonts', 'lang', 'description', 'image', 'canonical'] as const;
+export const PART_PAGE_KEYS = ['theme', 'accent', 'fonts', 'palette', 'toc', 'lang', 'description', 'image', 'canonical'] as const;
 
 /** A part as the caller read it: its source text and that text parsed (and checked) as a page of its own. */
 export interface LoadedPart {

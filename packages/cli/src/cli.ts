@@ -390,6 +390,11 @@ async function build(file: string, out: string | null, flags: Set<string>, input
   const docs = [page, ...page.parts];
   for (const d of docs) report(d.name, d.src, d.doc.diagnostics);
   const errors = docs.reduce((n, d) => n + tally(d.doc.diagnostics).errors, 0) + (brand ? tally(brand.diagnostics).errors : 0);
+  if (doc.diagnostics.some((d) => d.code === 'encoding')) {
+    // --force draws a page that has faults; here there is no page, and `watch` would put an empty one over the last good one.
+    process.stderr.write(`${name}: not written, since the file could not be read as text\n`);
+    return false;
+  }
   if (errors && !flags.has('--force')) {
     process.stderr.write(`${name}: ${errors} error(s); not written (use --force to render anyway)\n`);
     return false;

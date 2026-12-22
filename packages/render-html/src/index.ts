@@ -140,9 +140,9 @@ export function pageHtml(
 ): string {
   if (opts.artifact) return `<title>${esc(title)}</title>\n${style}\n${main}\n${scripts}`;
   const desc = (doc.meta.description ? `\n<meta name="description" content="${esc(doc.meta.description)}">` : '') + headTags(doc, title);
-  const lang = LANG_TAG.test(doc.meta.lang ?? '') ? doc.meta.lang : 'en';
+  const lang = pageLang(doc.meta);
   return `<!doctype html>
-<html lang="${lang}"${isRtl(doc.meta.lang) ? ' dir="rtl"' : ''}>
+<html lang="${lang}"${isRtl(lang) ? ' dir="rtl"' : ''}>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -212,6 +212,9 @@ export interface StyleFeatures {
   theme?: ThemeTokens | undefined;
 }
 
+/** The page's language: `@lang` when it is a language tag, else English. */
+const pageLang = (meta: Record<string, string>): string => (LANG_TAG.test(meta.lang ?? '') ? meta.lang : 'en');
+
 /** The page stylesheet for a document's meta and what the page draws. */
 export const styleOf = (
   meta: Record<string, string>,
@@ -229,7 +232,7 @@ export const styleOf = (
   css({
     ...(theme ? { tokens: theme } : { accent: meta.accent, palette: meta.palette }),
     fonts: meta.fonts,
-    rtl: isRtl(meta.lang),
+    rtl: isRtl(pageLang(meta)),
     theme: meta.theme,
     dash,
     controls,
