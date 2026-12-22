@@ -305,14 +305,14 @@ trailing unit among `ms s gb mb tb x × pt pts` are ignored. Anything else is no
 | `y=col,col` | every other column with a numeric cell | series |
 | `title="…"` | none | caption |
 | `unit=…` | none | `$` `€` `£` prefix the value; `%` suffixes; anything else suffixes after a space |
-| `min=` `max=` | from data | axis range; `min` must be below `max` |
+| `min=` `max=` | from data | axis range; `min` must be below `max`. Bars, lines and areas that run past it are cut at the edge of the plot (D95) |
 | `focus=col` | none | that series takes the first color, the rest grey |
-| `target="N label"` | none | dashed reference line at N (the axis range includes it), labeled |
+| `target="N label"` | none | dashed reference line at N (the axis range includes it, a `min=` or `max=` short of it too), labeled |
 | `stack` | off | stack series (`bar`, `hbar`, `area`) |
 | `labels` | auto | print values. Bars: on whenever every label fits over its bar; the flag forces it. Lines: the last point |
 
-Bars and areas always include zero. A line chart starts at zero only when its minimum is below
-half its maximum; otherwise the axis is padded around the data.
+Bars and stacked areas always include zero. A line or area chart does too, unless its values all have one sign and span less than
+a quarter of the largest; then the axis is padded around the data and marked with a break.
 
 `chart donut` draws one ring of shares, each row of the data one slice. It reads `x=` (the slice names), one `y=` column (the
 values), `title=`, `unit=`, `focus=` and `labels`; `stack`, `mark=`, `target=`, `min=`, `max=` and `hatch=` mean nothing on a ring and are
@@ -320,7 +320,7 @@ ignored with one W `chart-option` each. The ring shows the total at its centre, 
 value and share, and a data table in a `<details>` with a Share column. Shares are in tenths of a percent, rounded by largest remainder, so
 the printed shares always add to 100. A zero value keeps its row in the legend and table but draws no slice. `focus=name` keeps that
 slice's own color and greys the rest. The first 8 rows are named slices; the remaining rows are summed into one grey `Other` slice (W
-`chart-donut`), and the table still lists every row; `focus=` on a folded row is W `chart-option`. An empty cell makes no slice. A value that is not a number, or is negative, is
+`chart-donut`), and the table still lists every row; `focus=` on a folded row, or on one with an empty cell, is W `chart-option`. An empty cell makes no slice. A value that is not a number, or is negative, is
 E `chart-donut` and no chart is drawn: the parts of a whole have no sign, so nothing is clamped or guessed. Without `y=`, a data set with no numeric column besides `x` is
 E `chart-no-series`. Rows are not sorted; the writer's order is kept.
 - E `chart-kind`, `missing-data`, `unknown-data`, `unknown-column`, `chart-no-series`,

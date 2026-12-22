@@ -442,11 +442,12 @@ function section(bs: Block[], i: number, probe?: Probe): Section | null {
 const REC = /^(recommendation|decision|verdict|conclusion)s?$/i;
 
 /** A short Recommendation / Decision / Verdict / Conclusion section: at most 4 blocks of text, 600 characters. */
-function recCard(s: Section): boolean {
+/** `min`: the fewest blocks, 0 for a section still being written (`mayGroup`). */
+function recCard(s: Section, min = 1): boolean {
   return (
     s.h.level >= 2 &&
     REC.test(plain(s.h.text).trim()) &&
-    s.body.length >= 1 &&
+    s.body.length >= min &&
     s.body.length <= 4 &&
     s.body.every((b) => b.type === 'paragraph' || b.type === 'list' || b.type === 'note') &&
     s.body.reduce((n, b) => n + textLen(b), 0) <= 600
@@ -541,22 +542,16 @@ export function mayGroup(bs: Block[], i: number, prose = false): boolean {
   const text = plain(s.h.text);
   const lvl = s.h.level;
   const body = s.body;
-  const textual = body.every((b) => b.type === 'paragraph' || b.type === 'list' || b.type === 'note');
-  const chars = body.reduce((n, b) => n + textLen(b), 0);
-  // recommendation: recCard
-  if (lvl >= 2 && REC.test(text.trim()) && body.length <= 4 && textual && chars <= 600 && (open || body.length >= 1)) return true;
+  const min = open ? 0 : 1;
+  if (recCard(s, min)) return true;
   // FAQ: a question heading over an answer that holds no heading
   if (/\?\s*$/.test(text) && !body.some((b) => b.type === 'heading') && (open || body.length > 0)) return true;
   // pros and cons: a pros heading over one bullet list
   if (lvl > 1 && PROS.test(text.trim()) && body.length <= 1 && body.every(bulletList) && (open || body.length === 1)) return true;
   // option cards: an h3 over short bullet lists
-  if (lvl === 3 && text.length <= 60 && body.every((b) => bulletList(b) || boldLabel(b)) && (open || body.some(bulletList))) {
-    const items = body.flatMap((b) => (b.type === 'list' ? b.items : []));
-    if (items.length <= 12 && items.every((it) => plain(it.text).length <= 160)) return true;
-  }
+  if (lvl === 3 && cardable(s, open)) return true;
   // set: a short section of text, outside essays
-  if (!prose && lvl > 1 && text.length <= 70 && body.length <= 3 && textual && chars <= 700 && (open || body.length >= 1)) return true;
-  return false;
+  return !prose && lvl > 1 && setable(s, min);
 }
 
 const textLen = (b: Block): number =>
@@ -567,19 +562,21 @@ const textLen = (b: Block): number =>
       : 0;
 const shape = (s: Section) => s.body.map((b) => (b.type === 'list' ? (b.ordered ? 'ol' : 'ul') : b.type)).join(',');
 
-function setable(s: Section): boolean {
+/** `min`: as `recCard`'s. */
+function setable(s: Section, min = 1): boolean {
   return (
     plain(s.h.text).length <= 70 &&
-    s.body.length >= 1 &&
+    s.body.length >= min &&
     s.body.length <= 3 &&
     s.body.every((b) => b.type === 'paragraph' || b.type === 'list' || b.type === 'note') &&
     s.body.reduce((n, b) => n + textLen(b), 0) <= 700
   );
 }
 
-function cardable(s: Section): boolean {
-  if (plain(s.h.text).length > 60 || s.body.length === 0) return false;
-  if (!s.body.every((b) => bulletList(b) || boldLabel(b)) || !s.body.some(bulletList)) return false;
+/** `open`: the section is still being written, so its list may be to come. */
+function cardable(s: Section, open = false): boolean {
+  if (plain(s.h.text).length > 60) return false;
+  if (!s.body.every((b) => bulletList(b) || boldLabel(b)) || !(open || s.body.some(bulletList))) return false;
   const items = s.body.flatMap((b) => (b.type === 'list' ? b.items : []));
   return items.length <= 12 && items.every((i) => plain(i.text).length <= 160);
 }
@@ -1330,12 +1327,14 @@ function timeline(b: TableBlock, rows: string[][], idx: number[], head0: string,
 function heatLevels(vals: (number | null)[]): (number | null)[] {
   const xs = vals.filter((v): v is number => v !== null).toSorted((a, c) => a - c);
   const n = xs.length;
+  /** Where each value starts and ends in the sorted list; equal values share the middle of their run. */
+  const runs = new Map<number, [number, number]>();
+  xs.forEach((v, i) => runs.set(v, [runs.get(v)?.[0] ?? i, i]));
   return vals.map((v) => {
     if (v === null) return null;
     if (n < 2) return 3;
-    const first = xs.indexOf(v);
-    const mean = first + (xs.lastIndexOf(v) - first) / 2;
-    return 1 + Math.round((mean / (n - 1)) * 4);
+    const [first, last] = runs.get(v)!;
+    return 1 + Math.round(((first + last) / 2 / (n - 1)) * 4);
   });
 }
 

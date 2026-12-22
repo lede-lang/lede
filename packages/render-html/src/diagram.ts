@@ -162,7 +162,6 @@ export interface Placed {
 // ---- decision diamonds (stream-b) ----------------------------------------------------------
 const LINE = 16; // decision label line height
 
-/** A node draws its icon only when it is a data: image, so a document object built by hand cannot make the page fetch one (D91). */
 /**
  * The line of a group that carries one (D92), as an inline style: the command line sets `line` from a pack file. Only a six-digit hex
  * color or `fg` and a short dash pattern are drawn, so a document object built by hand cannot put other CSS in the page.
@@ -174,6 +173,7 @@ function groupLine(g: DiagramGroup | undefined): string | null {
 }
 /** The side of a group's corner icon, in units, and the room it takes from the label beside it: 0 when the group has no icon to draw. */
 const groupIcon = (g: DiagramGroup | undefined, compact: boolean): number => (g?.icon?.startsWith('data:image/') ? (compact ? 16 : 24) : 0);
+/** A node draws its icon only when it is a data: image, so a document object built by hand cannot make the page fetch one (D91). */
 const hasIcon = (n: DiagramNode): boolean => !!n.icon?.startsWith('data:image/') && !isDecision(n);
 export const isDecision = (n: DiagramNode): boolean => n.kind === 'decision' || n.kind === 'choice';
 
@@ -583,6 +583,12 @@ function parentsOf(d: DiagramBlock): Map<string, string> {
   return parent;
 }
 
+/** Whether group `g` holds `id`, at any depth. */
+function within(parent: Map<string, string>, id: string, g: string): boolean {
+  for (let c = parent.get(id); c; c = parent.get(c)) if (c === g) return true;
+  return false;
+}
+
 async function layoutOnce(d: DiagramBlock, compact: boolean, prior?: Placed, tier = 0, ladder?: Ladder): Promise<Placed> {
   const groupIds = new Set(d.groups.map((g) => g.id));
   const parent = parentsOf(d);
@@ -832,10 +838,7 @@ function hugGroups(d: DiagramBlock, p: Placed): void {
   const groupIds = new Set(d.groups.map((g) => g.id));
   if (!p.groups.length || d.edges.some((e) => groupIds.has(e.from) || groupIds.has(e.to))) return;
   const parent = parentsOf(d);
-  const inside = (id: string, g: string): boolean => {
-    for (let c = parent.get(id); c; c = parent.get(c)) if (c === g) return true;
-    return false;
-  };
+  const inside = (id: string, g: string) => within(parent, id, g);
   const box = new Map<string, Box>();
   for (const n of p.nodes) box.set(n.node.id, n);
   for (const g of p.groups) box.set(g.id, g);
@@ -889,10 +892,7 @@ function hugGroups(d: DiagramBlock, p: Placed): void {
 function fitGroupLabels(d: DiagramBlock, p: Placed): void {
   if (!p.groups.length) return;
   const parent = parentsOf(d);
-  const under = (id: string, g: string): boolean => {
-    for (let c = parent.get(id); c; c = parent.get(c)) if (c === g) return true;
-    return false;
-  };
+  const under = (id: string, g: string) => within(parent, id, g);
   const idOf = (b: Placed['nodes'][number] | Placed['groups'][number]) => ('node' in b ? b.node.id : b.id);
   const all = [...p.nodes, ...p.groups];
   const byId = new Map(p.groups.map((g) => [g.id, g]));

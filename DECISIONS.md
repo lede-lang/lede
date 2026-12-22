@@ -1439,3 +1439,18 @@ declared a node named `legend` and warned W `diagram-option` for each option, so
 
 Process: the model reference is untouched (D55's cap and published numbers stand); the AWS skill's own Lede reference teaches the
 options. No benchmark round ran (no API key in the session); one is owed before the options enter the model reference.
+
+## D95. A pinned axis cuts what runs past it, and a small number is never printed as zero
+Found in a scan of the whole renderer. With `max=50` over a value of 300, `chart line` and `chart area` drew the line to where 300
+would be, over the text above the chart, because the drawing's `overflow` is visible. Bars were already cut at the pinned end. Now:
+
+- A line or area that runs past `min=` or `max=` is clipped at the plot's edge (with 5 units of room for a dot on the edge), its end
+  label stays inside the plot, and no tick or gridline is drawn past a pinned end. A bar, dot or threshold of `chart range` that lies
+  wholly past it is left out, where it was drawn on the edge as if it had that value.
+- A `target=` past a pinned end moves that end out to the target. §4.12 always said the axis range includes it.
+- A value that rounds to nothing in the axis's format is written out: 3,000 beside 5,000,000 is `3,000`, not `0M` (and -3,000 dollars
+  was `-$M`). A value under 0.005 keeps two significant digits, ticks get the decimals their step needs, and a chart whose
+  values are all under 0.1 writes them with three significant digits in its table and description.
+
+Rejected: ignoring a pin the data runs past (cutting off an outlier is a reason to write one), and drawing the points flat on the edge
+(it would show values the data does not have). §4.12's rule for when an axis starts at zero was stale and now says what is drawn.

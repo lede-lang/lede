@@ -659,14 +659,18 @@ test('layouts are cached only for the incremental renderer: plain render() never
   let calls = 0;
   const { default: ELK } = await import('elkjs/lib/elk.bundled.js');
   const elk = new (ELK as unknown as new () => { layout: (g: unknown) => Promise<unknown> })();
-  setLayoutEngine((g) => {
+  const counted = (g: unknown) => {
     calls++;
     return elk.layout(g);
-  });
+  };
+  setLayoutEngine(counted);
   await render(parse(page, parseOpts));
   const plain = calls;
   assert.ok(plain >= 1);
   calls = 0;
+  await render(parse(page, parseOpts));
+  assert.equal(calls, 0, 'the same graph is not laid out twice in a row');
+  setLayoutEngine(counted); // forgets the layouts it has
   const d = await drive(page, { chunk: 5, parse: parseOpts, settle: true });
   const streamedCalls = calls;
   assert.equal(streamed(d), await whole(page));

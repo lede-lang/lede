@@ -104,6 +104,23 @@ export function parseOpts(s: string, flagNames: string[] = [], spanKeys: string[
 }
 
 /**
+ * Where a `table` line's options end and its inline rows start: the first `=` standing alone as a word, read as the options are, so
+ * one inside a quoted value is text (`table runs title="Cost = price x units"`). Where a `"` that never closes swallowed it, the
+ * first `=` of the line is taken: the line is still the inline table it most likely is.
+ */
+export function inlineTableStart(s: string): { index: number; end: number } | null {
+  const at = (offset: number) => ({ index: offset, end: Math.min(offset + 2, s.length) });
+  for (const t of tokens(s)) {
+    if (t.text === '=' && !t.quoted && t.key === undefined) return at(t.offset);
+    if (t.unclosed) {
+      const eq = /(?:^|\s)=(?=\s|$)/.exec(s);
+      return eq && at(eq.index + eq[0].length - 1);
+    }
+  }
+  return null;
+}
+
+/**
  * Inline CSV: rows separated by `;`, fields by `,`. A field wrapped in double
  * quotes may contain `,` and `;`; `""` inside it is a literal quote.
  * Returns each row's fields, the offset where each row starts, and where a quote is left open or has text after it.
