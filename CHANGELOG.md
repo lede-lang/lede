@@ -1,5 +1,9 @@
 # Changelog
 
+## <small>0.2.23 (2026-12-24)</small>
+
+* refactor: write four statements without the void operator (#73) ([8b971a5](https://github.com/lede-lang/lede/commit/8b971a5)), closes [#73](https://github.com/lede-lang/lede/issues/73)
+
 ## <small>0.2.22 (2026-12-24)</small>
 
 * build(deps): Bump @anthropic-ai/sdk (#63) ([bf33bc9](https://github.com/lede-lang/lede/commit/bf33bc9)), closes [#63](https://github.com/lede-lang/lede/issues/63)
