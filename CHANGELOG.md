@@ -1,5 +1,9 @@
 # Changelog
 
+## <small>0.2.25 (2026-12-24)</small>
+
+* build(deps): Bump es-toolkit from 1.52.0 to 1.54.0 (#72) ([81be22b](https://github.com/lede-lang/lede/commit/81be22b)), closes [#72](https://github.com/lede-lang/lede/issues/72)
+
 ## <small>0.2.24 (2026-12-24)</small>
 
 * build(deps-dev): Bump the dev-tooling group across 1 directory with 4 updates (#62) ([0c4ef24](https://github.com/lede-lang/lede/commit/0c4ef24)), closes [#62](https://github.com/lede-lang/lede/issues/62)
