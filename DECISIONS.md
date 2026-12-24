@@ -1542,4 +1542,4 @@ line. The text stays where it was, and the masthead moves up instead. The render
 
 Rejected: holding the bar back until the stream ends (the same move, later); reserving its place from the first section (73 of the 180 pages
 never get one, and would move when the place is taken away); leaving it to the browser's scroll anchoring (it does nothing at the top of a
-page, and Safari has had none).
+page, and not every browser has it).
