@@ -769,28 +769,25 @@ on at least 95% of pages. Results: appended below when the first run completes (
 whole-page re-render per token, deciding layout only at the end, an unlatched prose rule, a shadow root instead of a frame, ids from
 line numbers, a subpath of `@lede-lang/html`, an asynchronous push, running the `--shell` runtime inside the viewer.
 
-Result 2026-12-24, the 180 v0.4 pages at 50 tokens a second (`bench/results/stream-v04.json`, `stream-v04-phone.json`; the renderer of `450c689`,
-eight pages at a time on a four-core cloud machine). Of the three bars, one is met on every device, one on nearly every desktop page, and
-one is not met.
+Result 2026-12-24, the 180 v0.4 pages at 50 tokens a second (`bench/results/stream-v04.json`, `stream-v04-phone.json`; the renderer of
+`59cc966`, which has D97, eight pages at a time on a four-core cloud machine). Of the three bars, one is met on both devices, layout shift
+is met on the phone and on 173 desktop pages, and first paint is met on the desktop only.
 
 | | Bar | Desktop, 1280 px | Phone, 360 px, CPU slowed 4 times |
 |---|---|---|---|
-| First block painted within a frame | 16.7 ms | 178 of 180 pages | 1 of 180, mean 60 ms |
-| Layout shift | under 0.05 | 168 of 180, worst 0.102 | 76 of 180, worst 0.133 |
+| First block painted within a frame | 16.7 ms | 180 of 180 pages | 2 of 180, mean 57 ms |
+| Layout shift | under 0.05 | 173 of 180, worst 0.079 | 180 of 180, worst 0.038 |
 | Equal to `lede build` before the settle | 95% of pages | 178 of 180 (98.9%) | 178 of 180 |
 
-The same tasks' HTML, streamed the same way, painted in 0.7 ms on the desktop and 3.8 ms on the phone, with a mean shift of 0.007 and 0.006
-against Lede's 0.030 and 0.043. So the viewer is not ahead of streamed HTML on either measure once writing has begun. Its lead is that a Lede
-page is written in far fewer tokens (D50).
+The same tasks' HTML, streamed the same way, painted in 0.6 ms on the desktop and 3.9 ms on the phone, with a mean shift of 0.007 and 0.006
+against Lede's 0.016 and 0.003. So streamed HTML still shows its first block sooner on both, and moves less on a desktop. A Lede page is
+written in far fewer tokens (D50), which this run does not count.
 
-Two causes explain the shift on the pages looked at. The contents bar (D70) is put in above text the reader already sees when the fourth
-section arrives, which moves the page down 49 px on a desktop and 67 to 81 px on a phone. And a page found to be a dashboard part way through
-(D80) widens its column from 46rem to 64rem on a desktop. Both rules came after this entry. A fix has to change when the viewer applies them, so
-it is a decision of its own.
+A first run the same day, before D97, had 168 desktop and 76 phone pages under the shift bar. The seven desktop pages still over it move
+when the page is found to be a dashboard (five, D80) or an essay (two) part way through and the column changes width. That rule is as it was.
 
-Timing depends on what else the machine runs. Eight phone pages run one at a time painted their first block in 31 ms, against 55 ms for the same
-eight in the full run, still over the bar. Of the 12 desktop pages whose slower blocks passed 16.7 ms, 8 did so again when run two at a time. On
-the desktop no page had a long task; on both, no page went over 64 MB or regrouped.
+Timing depends on what else the machine runs: eight phone pages run one at a time in the first run painted their first block in 31 ms,
+against 55 ms for the same eight beside others. That is still over the bar.
 
 ## D69. Fresh held-out set, tasks 131-185, written and hashed before the refinement test
 Five tasks per category over eleven categories, written in one pass by an isolated Sonnet 5.5 subagent whose whole prompt was
@@ -1531,3 +1528,18 @@ would be, over the text above the chart, because the drawing's `overflow` is vis
 
 Rejected: ignoring a pin the data runs past (cutting off an outlier is a reason to write one), and drawing the points flat on the edge
 (it would show values the data does not have). §4.12's rule for when an axis starts at zero was stale and now says what is drawn.
+
+## D97. The streaming viewer scrolls by the height of a contents bar that arrives above the text
+A page gets its contents bar when its fourth section arrives (D70), and the bar goes after the masthead, above text the reader has already
+seen. In the first 180-page run (D68) that moved the text 49 px on a desktop and 67 to 81 px on a phone, and all 104 phone pages over the
+shift bar had one. Now `@lede-lang/stream` scrolls its frame by as far as the first unit in view moved, each time the bar arrives or gains a
+line. The text stays where it was, and the masthead moves up instead. The renderer's operations and the finished page are unchanged.
+
+- Nothing is scrolled until the reader has had a frame with the page in it, so a page handed over in one go opens at its top.
+- The move is measured at the unit's bottom edge: a heading straight after the bar loses the space over it, so its top moves further than its text.
+- A frame that the host sizes to its whole content cannot scroll, and neither can a page shorter than the frame. There the text still moves.
+- The shift score counts movement in view that scrolling does not explain, so the masthead's move up is not in the figures.
+
+Rejected: holding the bar back until the stream ends (the same move, later); reserving its place from the first section (73 of the 180 pages
+never get one, and would move when the place is taken away); leaving it to the browser's scroll anchoring (it does nothing at the top of a
+page, and Safari has had none).
