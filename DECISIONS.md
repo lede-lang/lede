@@ -665,6 +665,22 @@ Result 2026-12-05, `skill/lede/reference/shell.md`: not measured (no API key). `
 it at 699 tokens against the budget of 700, so a recount with `count-text.ts --budgets` may move it over; `budgets.json` holds its
 SHA-256 and no count until then.
 
+Result 2026-12-24, the four pages: `examples/shell/04-checkout-prototype`, `07-ticket-triage`, `08-feature-flags` and `09-prompt-tuning` are the
+article pages rebuilt with the editor words. All four check clean, pass the security audit in both modes, fit 360 px, and hold the same
+controls and exports with the script blocked as with it running (`editors-pages.test.ts`). The runtime is 8,189 bytes of the 8,192 allowed, so
+nothing was dropped and nothing more fits. A `--shell` page is 10.6 to 11.8 KB larger than its ordinary build, of which the inert data block is
+2.1, 2.2, 3.3 and 1.7 KB; the ordinary build has no script. The sources come to about 2,115, 1,605, 3,064 and 1,225 tokens, against 2,018, 3,103,
+3,253 and 2,330 for the static originals (`@anthropic-ai/tokenizer` times 1.387, an estimate). Two are much shorter because the export replaces
+text the static page had to spell out.
+
+Verdict: rows 8 (tune a component), 13 (triage), 14 (config with constraints) and 15 (prompt templates) are closed: each page takes the change
+and hands back only what changed. Row 9 (a running animation) stays out, and row 17 is covered only for values that can be listed. What the
+pages still cannot do: `choose` and `ask` have no written default, so a proposal for one needs a `preset`; a `param` with `unit=` fills a template
+as `90 ms`, which is not valid CSS or YAML, so a value that goes into code leaves `unit=` off and names the unit in its label; a `toggle` fills as
+`on` or `off`, never `true` or `false`; and a `bucket` counts items but does not add up their points. On a page with a `choose` or `confirm` the
+runtime reveals a Clear button in each, so the live page is taller than the blocked one (by 310 px on page 04). It runs before the first paint, so
+the reader sees no shift, but the rule that starting the runtime moves nothing holds only for the other words.
+
 
 ## D66. The skill publishes Claude Artifacts through `lede build --artifact`; D59's hold lifts on one measured page
 Owner's decision (2026-11-02, issue #25). D59 held the skill text until a published artifact had been seen to render. The check is

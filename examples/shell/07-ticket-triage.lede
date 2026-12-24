@@ -1,0 +1,71 @@
+@title Q4 ticket triage: 30 tickets into Now / Next / Later / Cut
+@subtitle Harbor invoicing, ENG board, proposed buckets for the last six weeks of the quarter
+@author Claude, Engineering planning
+@date 2026-10-19
+@width wide
+
+! The proposed bucket is already picked for every ticket. Move the ones you disagree with, then copy the block at the bottom back to the agent.
+
+## The proposal in numbers
+
+These are the points as proposed. The counts beside the tickets follow your changes.
+
+kpi Now | 7 tickets | 24 pts | neutral
+kpi Next | 9 tickets | 50 pts | neutral
+kpi Later | 8 tickets | 92 pts | neutral
+kpi Cut | 6 tickets | 65 pts | bad
+
+data load = bucket,tickets,points; Now,7,24; Next,9,50; Later,8,92; Cut,6,65
+chart bar load y=points labels title="Estimated points per bucket"
+
+Team velocity is about 32 pts per two-week sprint, so Now fits the first sprint with 8 pts of slack for interrupts. Now plus Next (74 pts) fills the quarter at about 2.3 sprints.
+
+## Sort the tickets
+
+Now holds customer-facing money bugs, security and the EU VAT deadline. Next is revenue and retention work. Later is valuable but large or waiting on a decision. Cut has no customer, deadline or usage behind it.
+
+bucket triage | Now, Next, Later, Cut | Where does each ticket go?
+triage: ENG-2047 Rotate Stripe webhook signing secret (2 pts, Marcus) | Now
+triage: ENG-2041 Fix duplicate invoice emails on retry (3 pts, Priya) | Now
+triage: ENG-2070 Rate-limit the login endpoint (2 pts, Lena) | Now
+triage: ENG-2058 Raise Postgres connection pool ceiling (1 pt, Marcus) | Now
+triage: ENG-2052 Invoice PDF renders blank on Safari 17 (3 pts, Lena) | Now
+triage: ENG-2066 CSV export times out above 50k rows (5 pts, Jonas) | Now
+triage: ENG-2063 Tax ID validation for EU customers (8 pts, Priya) | Now
+triage: ENG-2090 SAML SSO for the Team plan (13 pts, Tomas) | Next
+triage: ENG-2075 Recurring invoice scheduler UI (8 pts, Aiko) | Next
+triage: ENG-2079 Bulk-send reminders for overdue invoices (5 pts, Aiko) | Next
+triage: ENG-2086 Multi-currency rounding mismatch on credit notes (3 pts, Priya) | Next
+triage: ENG-2101 Onboarding checklist v2 (5 pts, Aiko) | Next
+triage: ENG-2083 Audit log for permission changes (5 pts, Tomas) | Next
+triage: ENG-2095 Webhook delivery retries dashboard (5 pts, Marcus) | Next
+triage: ENG-2098 Portal: download all invoices as ZIP (3 pts, Lena) | Next
+triage: ENG-2092 Replace moment.js with date-fns (3 pts, Jonas) | Next
+triage: ENG-2104 Dark mode for the customer portal (5 pts) | Later
+triage: ENG-2107 Migrate Sidekiq jobs to Temporal (21 pts) | Later
+triage: ENG-2110 Quote-to-invoice conversion (13 pts) | Later
+triage: ENG-2113 Slack notification when an invoice is paid (3 pts) | Later
+triage: ENG-2116 Localize the UI into German and French (13 pts) | Later
+triage: ENG-2119 Public API v2 cursor pagination (8 pts) | Later
+triage: ENG-2122 Accessibility pass on the invoice editor (8 pts) | Later
+triage: ENG-2125 Usage-based billing prototype (21 pts) | Later
+triage: ENG-2128 Gantt view of payment timelines (13 pts) | Cut
+triage: ENG-2131 Emoji reactions on invoice comments (3 pts) | Cut
+triage: ENG-2134 Rewrite the PDF engine in Rust (34 pts) | Cut
+triage: ENG-2137 Rounding fix for quotes (2 pts) | Cut
+triage: ENG-2140 Legacy XML export (5 pts) | Cut
+triage: ENG-2143 Blockchain payment rail spike (8 pts) | Cut
+
+## Calls worth a second look
+
+table = ticket,placed,alternative,what would flip it; ENG-2090 SAML SSO,Next,Now,Both deals sign before Dec 15 and need SAML in the contract; ENG-2086 credit note rounding,Next,Now,Finance says the monthly manual fix is more than 2 hours; ENG-2092 date-fns,Next,Cut,No bundle-size goal is set this quarter; ENG-2107 Temporal,Later,Cut,Job volume stays flat through Q2
+
+## Anything else?
+
+ask rationale lines=3 | What should the agent know about the moves you made?
+confirm close_cut | Close the tickets in Cut with a short comment
+
+## Send it back
+
+export prompt
+export markdown

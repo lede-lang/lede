@@ -1583,6 +1583,30 @@
     "fragment": "9340d11898173465fe8a639269a8716ff3b15af29befb55ff1f76c54dfbd11ef",
     "artifact": "143fb9a2696cc67af7985587d247c2bc98430613bf78cc9d464c6e1ffd2c251a"
   },
+  "examples/shell/04-checkout-prototype.lede": {
+    "ordinary": "e3a7aec6ea8ba3b58f6d1c892fc049c7e69f01bc1aa04efadb1b347ee30d8899",
+    "fragment": "54086007f7545da6800215d1a7167d5a0867701b6f7a933bfcd81d4c81e34871",
+    "artifact": "d42d8960fd8f2f442fb02e2b019579e6546c07024b1bce7e9c766219f1cac867",
+    "shell": "a81626f79a758ff0b96cebdba389eb2b5089f6c74eefd1de6cdc8b80dbe23949"
+  },
+  "examples/shell/07-ticket-triage.lede": {
+    "ordinary": "785c3bc18e4401b3283775fba8b9dbddb2d3624b17012d346bf1a9c3e3ea3260",
+    "fragment": "d901d409d9ebc99877371bcfce7c8d2fea011cf735955ba27d680ff519b7c5b3",
+    "artifact": "fa3a49ce71e84a046f2ddcfc9e8bbe831d4de73297cd262eb54e71a107bc2232",
+    "shell": "f72285bc03620b0822433b89cfbba2e593e068608e74158b2c02aa64f887f3df"
+  },
+  "examples/shell/08-feature-flags.lede": {
+    "ordinary": "ff0a3c829696573b89b42191bc7955f5ae3017401bdda464dfdbe4ca66bc1fbc",
+    "fragment": "1fb8805d9e3e58a45c80699f802b9193418d85695f1d9cb3e8f2db414bdb6a80",
+    "artifact": "3189fac1263c52aa51cf2132235079afdc493f2790abc7a14c9547f3e1f008b6",
+    "shell": "df6237a3155cd28f99655d3dc7b7a3dd5fb066ab321b09706da684f0acb7d87a"
+  },
+  "examples/shell/09-prompt-tuning.lede": {
+    "ordinary": "8ff1f1b8908d769ff325a6dc86d93efae8c385975c5ec89fd791ca9df912e728",
+    "fragment": "e189019e6c99adffafa1d4bc5f63da178fb066c41e0725c21373138b87a25483",
+    "artifact": "9d50817b2bbd597712b04c5483e1f7afceb2ec08b33c2bf391093a793cfb6649",
+    "shell": "ee0d6236f047079b2b272c89dd1f47b5d138854eed420673a4c5dbeaa72e7367"
+  },
   "examples/shell/decision-page.lede": {
     "ordinary": "f4032c60d3e3d94534c502472b6890489c1a07027faab36f5e9c1d21cc519a8b",
     "fragment": "3a550038eaf5497eb0bf4c22ecd5288577faebda75a57d986eba94780c1a8ad8",
