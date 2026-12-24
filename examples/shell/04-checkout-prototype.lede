@@ -42,9 +42,9 @@ choose reduced | instant swap, fade only | What does reduced motion get?
 
 ## Starting presets
 
-preset snappy | Snappy | press=0.96; morph_ms=220; delay_ms=180; fill_ms=160; overshoot=1; easing=ease-out
-preset playful | Playful | press=0.94; morph_ms=360; delay_ms=300; fill_ms=240; overshoot=1.04; easing="cubic-bezier(0.34, 1.56, 0.64, 1)"; direction=left to right; icons="cart, play, check"; shade=#7C3AED; reduced=fade only
-preset theatrical | Theatrical | press=0.9; morph_ms=520; delay_ms=380; fill_ms=360; overshoot=1.08; easing="cubic-bezier(0.34, 1.56, 0.64, 1)"
+preset snappy | Snappy | press=0.96; press_ms=60; morph_ms=220; delay_ms=180; fill_ms=160; overshoot=1; stagger_ms=30; easing=ease-out; direction=left to right; icons="cart, play, check"; shade=#7C3AED; reduced=fade only
+preset playful | Playful | press=0.94; press_ms=90; morph_ms=360; delay_ms=300; fill_ms=240; overshoot=1.04; stagger_ms=60; easing="cubic-bezier(0.34, 1.56, 0.64, 1)"; direction=left to right; icons="cart, play, check"; shade=#7C3AED; reduced=fade only
+preset theatrical | Theatrical | press=0.9; press_ms=120; morph_ms=520; delay_ms=380; fill_ms=360; overshoot=1.08; stagger_ms=90; easing="cubic-bezier(0.34, 1.56, 0.64, 1)"; direction=left to right; icons="cart, play, check"; shade=#7C3AED; reduced=fade only
 
 Snappy runs in about 480 ms and feels like a native control. Playful is the default at 760 ms. Theatrical takes about 1000 ms: fun once, tiring on the third purchase.
 

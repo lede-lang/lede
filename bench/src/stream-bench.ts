@@ -56,8 +56,6 @@ interface Figures {
   unitPaintP50: number | null;
   unitPaintP95: number | null;
   units: number;
-  /** Epoch milliseconds of each measured write, for the screencast check. */
-  marks: number[];
   /** How far the stream ran behind its clock by the end. */
   lateMs: number;
   cls: number;
@@ -139,11 +137,12 @@ async function main(): Promise<void> {
       if (cast) await cdp.send('Page.stopScreencast');
       await cdp.send('Performance.enable');
       const { metrics } = await cdp.send('Performance.getMetrics');
-      const f = figures as Figures;
-      const first = f.marks[0];
+      // The write times serve only the screencast check; they would be most of the results file.
+      const { marks, ...rest } = figures as Figures & { marks: number[] };
+      const first = marks[0];
       const shown = first === undefined ? undefined : presented.find((t) => t >= first);
       return {
-        figures: f,
+        figures: rest,
         heapMb: (metrics.find((m) => m.name === 'JSHeapUsedSize')?.value ?? 0) / 2 ** 20,
         elkLoaded: asked.some((u) => elkFiles.has(u.slice(u.lastIndexOf('/') + 1))),
         screencastFirstMs: cast ? (shown === undefined || first === undefined ? null : shown - first) : undefined,
@@ -193,9 +192,7 @@ async function main(): Promise<void> {
   rows.sort((a, b) => a.tier.localeCompare(b.tier) || a.id - b.id || a.arm.localeCompare(b.arm));
   const out = join(ROOT, 'bench', 'results', `stream-${TAG}.json`);
   const settings = { tiers: TIERS, ids: [FROM, TO], rate: RATE, cpu: CPU, parallel: PARALLEL, viewport: CPU > 1 ? 360 : 1280 };
-  // The write times serve the screencast check above; they are most of the file's size and say nothing afterwards.
-  const slim = (key: string, value: unknown) => (key === 'marks' ? undefined : value);
-  writeFileSync(out, `${JSON.stringify({ settings, gate: gate(rows), rows }, slim, 1)}\n`);
+  writeFileSync(out, `${JSON.stringify({ settings, gate: gate(rows), rows }, null, 1)}\n`);
   console.log(`${rows.length} rows written to ${out}\n${gateText(rows)}`);
 }
 

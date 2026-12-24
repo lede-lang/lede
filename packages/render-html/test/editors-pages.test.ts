@@ -1,25 +1,18 @@
-// The four article pages rebuilt with the editor words (D65; internal spec, lede-lang/meta, Req 9.1): the static page and the live one
-// agree, both fit a phone, and one round trip per page gives the agent the lines it needs. The words have their own checks in
-// editors.test.ts and editors-browser.test.ts; these hold the pages people copy from.
+// The shell examples (D65; internal spec, lede-lang/meta, Req 9.1): the static page and the live one agree, both fit a phone, and one
+// round trip per article page gives the agent the lines it needs. The words have their own checks in editors.test.ts and
+// editors-browser.test.ts, and test/a11y.test.ts runs axe on every example; these hold the pages people copy from.
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { parse } from '@lede-lang/core';
 import { compile, RUNTIME_SHA256, wantsShell } from '../src/index.ts';
 import { audit, fieldKinds } from './audit.ts';
-import { AXE, browserTest, serve, tamper } from './chrome.ts';
+import { browserTest, serve, tamper, type Browser } from './chrome.ts';
 import { SNAPSHOT, type Entry } from './held.ts';
 
 const DIR = new URL('../../../examples/shell/', import.meta.url);
-const PAGES = readdirSync(DIR).filter((f) => /^\d\d-.*\.lede$/.test(f));
-const page = (nn: string) =>
-  readFileSync(
-    new URL(
-      PAGES.find((f) => f.startsWith(nn))!,
-      DIR,
-    ),
-    'utf8',
-  );
+const PAGES = readdirSync(DIR).filter((f) => f.endsWith('.lede'));
+const read = (f: string) => readFileSync(new URL(f, DIR), 'utf8');
 
 type Tab = Awaited<ReturnType<typeof serve>>['page'];
 const prompt = (tab: Tab) => tab.locator('figure[data-x="prompt"] code').textContent();
@@ -36,13 +29,10 @@ interface State {
   overflow: number;
 }
 
-test('the four pages are here, check clean and pass the security audit with and without the shell', async () => {
-  assert.deepEqual(
-    PAGES.map((f) => f.slice(0, 2)),
-    ['04', '07', '08', '09'],
-  );
+test('every shell example checks clean and passes the security audit with and without the shell', async () => {
+  assert.ok(PAGES.length > 0);
   for (const f of PAGES) {
-    const src = readFileSync(new URL(f, DIR), 'utf8');
+    const src = read(f);
     const doc = parse(src);
     assert.deepEqual(doc.diagnostics, [], f);
     assert.ok(wantsShell(doc), f);
@@ -53,7 +43,7 @@ test('the four pages are here, check clean and pass the security audit with and 
 
 for (const f of PAGES)
   browserTest(`${f}: with its script blocked the page holds what the live page starts with, at 1280 and 360 px`, async (browser) => {
-    const { html } = await compile(readFileSync(new URL(f, DIR), 'utf8'), { shell: true });
+    const { html } = await compile(read(f), { shell: true });
     assert.ok(html.includes(`'${RUNTIME_SHA256}'`), 'the policy names the runtime');
     for (const width of [1280, 360]) {
       const live = await serve(browser, html, { width });
@@ -66,26 +56,13 @@ for (const f of PAGES)
       await live.ctx.close();
       await still.ctx.close();
     }
-    for (const colorScheme of ['light', 'dark'] as const) {
-      const ctx = await browser.newContext({ viewport: { width: 360, height: 900 }, colorScheme, bypassCSP: true });
-      const tab = await ctx.newPage();
-      await tab.setContent(html);
-      await tab.addScriptTag({ path: AXE });
-      const found = await tab.evaluate<string[]>(
-        `axe.run(document, { runOnly: ['label', 'color-contrast'] }).then(r => r.violations.map(v => v.id + ': ' + v.nodes.map(n => n.target.join(' ')).join(', ')))`,
-      );
-      assert.deepEqual(found, [], colorScheme);
-      await ctx.close();
-    }
   });
 
-/** Opens the live page of an article number. */
-async function open(browser: Parameters<Parameters<typeof browserTest>[1]>[0], nn: string) {
-  return serve(browser, (await compile(page(nn), { shell: true })).html);
-}
+/** Opens the live page of a file. */
+const open = async (browser: Browser, f: string) => serve(browser, (await compile(read(f), { shell: true })).html);
 
 browserTest('04: a preset and one slider come back as code and as a list of changes', async (browser) => {
-  const { ctx, page: tab } = await open(browser, '04');
+  const { ctx, page: tab } = await open(browser, '04-checkout-prototype.lede');
   await tab.getByRole('button', { name: 'Playful' }).click();
   await tab.locator('input[type=range][name=press_ms]').fill('120');
   const css = (await tab.locator('.q-tpl code').first().textContent())!;
@@ -96,8 +73,17 @@ browserTest('04: a preset and one slider come back as code and as a list of chan
   await ctx.close();
 });
 
+browserTest('04: every preset sets every control, so no slot of the code is left empty', async (browser) => {
+  for (const name of ['Snappy', 'Playful', 'Theatrical']) {
+    const { ctx, page: tab } = await open(browser, '04-checkout-prototype.lede');
+    await tab.getByRole('button', { name }).click();
+    for (const code of await tab.locator('.q-tpl code').allTextContents()) assert.doesNotMatch(code, /\{\w+\}/, name);
+    await ctx.close();
+  }
+});
+
 browserTest('07: a moved ticket changes the counts and is the one line the agent gets', async (browser) => {
-  const { ctx, page: tab } = await open(browser, '07');
+  const { ctx, page: tab } = await open(browser, '07-ticket-triage.lede');
   const counts = () => tab.locator('.q-bk .q-n').allTextContents();
   assert.deepEqual(await counts(), ['7', '9', '8', '6']);
   // The eighth ticket, ENG-2090, is the first of Next.
@@ -109,7 +95,7 @@ browserTest('07: a moved ticket changes the counts and is the one line the agent
 });
 
 browserTest('08: a flag whose prerequisite is off warns, and is listed as blocked until the prerequisite is on', async (browser) => {
-  const { ctx, page: tab } = await open(browser, '08');
+  const { ctx, page: tab } = await open(browser, '08-feature-flags.lede');
   assert.doesNotMatch((await prompt(tab))!, /Blocked/, 'the proposal has no blocked flag');
   await tab.locator('input[name=ai_assistant]').check({ force: true });
   const warning = tab.locator('.q-toggle:has(input[name=ai_assistant]) .q-st');
@@ -123,7 +109,7 @@ browserTest('08: a flag whose prerequisite is off warns, and is listed as blocke
 });
 
 browserTest('09: a sample fills every slot of the prompt', async (browser) => {
-  const { ctx, page: tab } = await open(browser, '09');
+  const { ctx, page: tab } = await open(browser, '09-prompt-tuning.lede');
   const filled = () => tab.locator('.q-tpl code').textContent();
   assert.match((await filled())!, /You are \{agent_name\}/);
   await tab.getByRole('button', { name: 'Blocked export' }).click();
@@ -136,7 +122,7 @@ browserTest('09: a sample fills every slot of the prompt', async (browser) => {
 for (const f of PAGES)
   browserTest(`${f}: markup typed into every text box stays text`, async (browser) => {
     const payload = '</code><img src=x onerror=alert(1)><script>alert(1)</script>{press}';
-    const { ctx, page: tab } = await serve(browser, (await compile(readFileSync(new URL(f, DIR), 'utf8'), { shell: true })).html);
+    const { ctx, page: tab } = await open(browser, f);
     const seen: string[] = [];
     tab.on('dialog', (d) => (seen.push(d.message()), void d.dismiss()));
     tab.on('request', (q) => seen.push(q.url()));

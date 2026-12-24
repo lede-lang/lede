@@ -167,10 +167,10 @@ platform_event_bus:
   rollout: 100
 platform_audit_log:
   enabled: {platform_audit_log}
-  rollout: 0
+  rollout: 100
 ai_assistant:
   enabled: {ai_assistant}
-  rollout: 0
+  rollout: 100
   requires: [search_semantic, platform_audit_log]
 ```
 

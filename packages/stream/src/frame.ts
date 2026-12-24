@@ -21,6 +21,9 @@ export class Frame {
   private style: HTMLStyleElement | null = null;
   private waiting: IncrementalOp[] = [];
   private busy = true;
+  /** The reader has had a frame with something of this page in it; until then nothing they have seen can move. */
+  private seen = false;
+  private nextFrame = 0;
   private readonly css: string;
 
   /** A unit's nodes by its id, in source order (a Map keeps insertion order, and units are appended in order). */
@@ -77,6 +80,9 @@ export class Frame {
     this.header = [];
     this.bar = [];
     this.tail = [];
+    cancelAnimationFrame(this.nextFrame);
+    this.nextFrame = 0;
+    this.seen = false;
     if (this.main) {
       this.main.replaceChildren();
       this.main.className = 'doc';
@@ -91,6 +97,7 @@ export class Frame {
       this.waiting = this.waiting.concat(ops);
       return;
     }
+    let hold: (() => void) | undefined;
     for (const op of ops) {
       switch (op.op) {
         case 'style':
@@ -106,6 +113,8 @@ export class Frame {
           this.header = this.swap(this.header, op.html, main.firstChild);
           break;
         case 'bar':
+          // Taken here, not at the first op: the units this step appends are in, so the text in view is where the reader has it.
+          if (this.seen) hold ??= this.anchor();
           this.bar = this.swap(this.bar, op.html, this.header.at(-1)?.nextSibling ?? (this.header.length ? null : main.firstChild));
           break;
         case 'append':
@@ -130,6 +139,26 @@ export class Frame {
           break;
       }
     }
+    hold?.();
+    this.nextFrame ||= requestAnimationFrame(() => (this.seen = true));
+  }
+
+  /**
+   * The contents bar arrives, and gains lines, above text the reader has already seen (D97). This finds the first unit in view (else
+   * the last one above it), and returns a function that scrolls the frame by however far its bottom edge has moved since: a heading
+   * straight after a bar loses the space over it, so its top moves further than its text. The tail is no anchor, since its elements
+   * are drawn again as units. A page too short to scroll moves by the rest.
+   */
+  private anchor(): (() => void) | undefined {
+    const skip = new Set<Node>([...this.header, ...this.bar, ...this.tail]);
+    const units = [...this.main!.children].filter((c) => !skip.has(c));
+    const el = units.find((c) => c.getBoundingClientRect().bottom > 0) ?? units.at(-1);
+    if (!el) return undefined;
+    const { bottom } = el.getBoundingClientRect();
+    return () => {
+      // A unit drawn again in the same step has no place to compare.
+      if (el.isConnected) this.el.contentWindow?.scrollBy({ top: el.getBoundingClientRect().bottom - bottom, behavior: 'instant' });
+    };
   }
 
   /** Where a unit that has no element goes when it gains one: before the next unit that has one, else before the tail. */

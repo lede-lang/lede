@@ -37,6 +37,9 @@ other files of `dist/browser/` beside it; `manifest.json` there names each file 
 - `end()` finishes the page, applies any `@` line that came after the first block, and compares the frame with the
   whole-page render, replacing only the children that differ (the settle). It resolves to what it found. `settle: false`
   reports without correcting.
+- The contents bar of a long page arrives with its fourth section, above text the reader has already seen. The viewer scrolls
+  the frame by the bar's height at that moment, so that text stays where it was; a page handed over in one go opens at its top.
+  A frame your page sizes to its whole content has nothing to scroll, so there the text moves down.
 - `reset()` empties the frame and starts a new stream in it.
 - `onBlock` receives each block as it becomes final. `onDiagnostic` receives the parser's diagnostics as they are
   reported, and one of the viewer's own: `late-meta` (a warning) for an `@accent`, `@theme`, `@width`, `@title` or other

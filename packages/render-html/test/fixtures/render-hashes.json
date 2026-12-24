@@ -1584,10 +1584,10 @@
     "artifact": "143fb9a2696cc67af7985587d247c2bc98430613bf78cc9d464c6e1ffd2c251a"
   },
   "examples/shell/04-checkout-prototype.lede": {
-    "ordinary": "e3a7aec6ea8ba3b58f6d1c892fc049c7e69f01bc1aa04efadb1b347ee30d8899",
-    "fragment": "54086007f7545da6800215d1a7167d5a0867701b6f7a933bfcd81d4c81e34871",
-    "artifact": "d42d8960fd8f2f442fb02e2b019579e6546c07024b1bce7e9c766219f1cac867",
-    "shell": "a81626f79a758ff0b96cebdba389eb2b5089f6c74eefd1de6cdc8b80dbe23949"
+    "ordinary": "e261cb3d58740e562e0bba03a55185e6ebd43812b71fe3393b2293b10c76a388",
+    "fragment": "b7e69240190c3496b9df8063e06ac92f3a9fb93c89fc9bb0584691a62f1ac653",
+    "artifact": "52db68fe3a3aa84b3051cccc6dfcc882fd7fd1bccfddc6d9de61f4d275c60e21",
+    "shell": "110a070db41cf39b40aba0ec580cef78b727704e43ba6601fa24edc77122c340"
   },
   "examples/shell/07-ticket-triage.lede": {
     "ordinary": "785c3bc18e4401b3283775fba8b9dbddb2d3624b17012d346bf1a9c3e3ea3260",
@@ -1596,10 +1596,10 @@
     "shell": "f72285bc03620b0822433b89cfbba2e593e068608e74158b2c02aa64f887f3df"
   },
   "examples/shell/08-feature-flags.lede": {
-    "ordinary": "ff0a3c829696573b89b42191bc7955f5ae3017401bdda464dfdbe4ca66bc1fbc",
-    "fragment": "1fb8805d9e3e58a45c80699f802b9193418d85695f1d9cb3e8f2db414bdb6a80",
-    "artifact": "3189fac1263c52aa51cf2132235079afdc493f2790abc7a14c9547f3e1f008b6",
-    "shell": "df6237a3155cd28f99655d3dc7b7a3dd5fb066ab321b09706da684f0acb7d87a"
+    "ordinary": "a5633960ed89f44e8eb9445e0f40d160e269d94b1799b39b822bee38593a03ec",
+    "fragment": "32752a47cd318809d127724d82085cbfbe4dadf04b2e1f57003e09b892963d79",
+    "artifact": "ff5466aa2b77e70a77e3f5fa17ed464d306617d2b5aa8326b0b5bd3036b93854",
+    "shell": "99ce6310110c26fed5a68ef2082efa8d3ebbe77455aae00a43e2665b1419503b"
   },
   "examples/shell/09-prompt-tuning.lede": {
     "ordinary": "8ff1f1b8908d769ff325a6dc86d93efae8c385975c5ec89fd791ca9df912e728",
