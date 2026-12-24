@@ -1,0 +1,11 @@
+# Options no block takes
+
+data t = day,visits; Mon,3; Tue,5
+
+chart line t smooth=yes
+table t zebra=on
+grid 2 gap=3
+kpi Visits | 8
+end
+diagram net color=red
+net: a -> b

@@ -119,7 +119,7 @@ test('Req 2.2 a chart in a grid cell is drawn at the cell width, not as the 640 
   assert.doesNotMatch(cell, /viewBox="0 0 640 /);
   // The same chart outside a grid still gets the desktop and the phone drawing.
   const solo = await frag('data cost = tier,usd; Basic,1200; Plus,2600\nchart bar cost title="Solo"');
-  assert.match(solo, /viewBox="0 0 640 /);
+  assert.match(solo, /viewBox="0 0 820 /);
   assert.match(solo, /viewBox="0 0 360 /);
 });
 

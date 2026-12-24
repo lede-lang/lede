@@ -58,3 +58,13 @@ export const factName = (key: string): string =>
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-|-$/g, '');
+
+/** The languages written from right to left, by their primary subtag: the page of one is set that way (spec section 4.3). */
+const RTL = new Set(['ar', 'arc', 'ckb', 'dv', 'fa', 'he', 'iw', 'ks', 'ps', 'sd', 'ug', 'ur', 'yi']);
+
+/** Whether `@lang` names a language written from right to left, or a script that is (`az-Arab`). */
+export const isRtl = (lang: string | undefined): boolean => {
+  const [primary = '', ...rest] = (lang ?? '').toLowerCase().split('-');
+  const script = rest.find((t) => t.length === 4);
+  return script ? ['arab', 'hebr', 'thaa', 'syrc'].includes(script) : RTL.has(primary);
+};

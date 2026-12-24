@@ -4,7 +4,7 @@ import type { LedeDocument, TabBlock, TabPart } from '@lede-lang/core';
 import { Ctx, LAYOUT_CLASS, masthead, pageHtml, pageParts, renderMain, styleOf, type RenderOptions } from './index.ts';
 import { usesEditors } from './question.ts';
 import { tabsCss } from './theme.ts';
-import { esc, inline, plain, slug } from './util.ts';
+import { esc, freeId, inline, plain, slug } from './util.ts';
 
 /**
  * `html` with every `id` given `prefix`: a sanitized `html` fence inside a tab's panel. Sanitized markup writes a quote inside a value as
@@ -40,8 +40,7 @@ export async function renderTabs(doc: LedeDocument, parts: readonly TabPart[], o
   const panels: string[] = [];
   for (const [i, p] of parts.entries()) {
     const stem = slug(p.label).replace(/-{2,}/g, '-');
-    let id = stem;
-    for (let k = 2; taken.has(id); k++) id = `${stem}-${k}`;
+    const id = freeId(stem, (x) => taken.has(x));
     taken.add(id);
     const pc = new Ctx(p.doc, own);
     pc.idPrefix = `${id}--`;

@@ -95,6 +95,33 @@ export function findFiles(root, patterns, outDir) {
 /** The output path of a source file: the same folders under `outDir`, `.html` in place of `.lede`. */
 export const outputFor = (outDir, rel) => join(outDir, rel.replace(/\.lede$/, '.html'));
 
+/** npm's `npm` or `npx` as a program and its first arguments. On Windows they are .cmd files, which Node starts only through a shell, so its own script runs instead. */
+export function npmCommand(name, platform = process.platform, node = process.execPath) {
+  return platform === 'win32' ? [node, join(dirname(node), 'node_modules', 'npm', 'bin', `${name}-cli.js`)] : [name];
+}
+
+/** Whether npm has `version` of the CLI. True when npm cannot be asked: the command that follows then gives the reason. */
+function onNpm(version, cwd) {
+  const [npm, ...first] = npmCommand('npm');
+  const r = spawnSync(npm, [...first, 'view', `@lede-lang/cli@${version}`, 'version'], { cwd, encoding: 'utf8', shell: false });
+  if (r.error || (r.status !== 0 && !/E404/.test(r.stderr))) return true;
+  return r.stdout.trim() !== '';
+}
+
+/**
+ * The version to run once npm is asked. A release is tagged before its CLI is approved on npm, so a tag's own version can be missing for
+ * a while, or for good: the newest published one runs then, with a warning. A version the workflow names is never replaced.
+ */
+export function publishedVersion(version, input, has, warn) {
+  if (version === 'latest' || has(version)) return version;
+  if ((input ?? '').trim())
+    throw new Error(`npm has no @lede-lang/cli ${version}; the versions are at https://www.npmjs.com/package/@lede-lang/cli`);
+  warn(
+    `npm has no @lede-lang/cli ${version} yet, the version of this action's tag; using the latest one. Set the version input to choose.`,
+  );
+  return 'latest';
+}
+
 function run(cli, args, cwd) {
   const r = spawnSync(cli[0], [...cli.slice(1), ...args], { cwd, stdio: 'inherit', shell: false });
   if (r.error) throw r.error;
@@ -107,16 +134,25 @@ export function main(env, log = console.log) {
   const outDir = inside(root, (env.LEDE_OUT_DIR || '_site').trim(), 'out-dir');
   const check = flag(env.LEDE_CHECK, true);
   const artifact = flag(env.LEDE_ARTIFACT, false);
-  const version = resolveVersion(env.LEDE_VERSION, env.LEDE_ACTION_REF);
+  const wanted = resolveVersion(env.LEDE_VERSION, env.LEDE_ACTION_REF);
+  const version = env.LEDE_CLI
+    ? wanted
+    : publishedVersion(
+        wanted,
+        env.LEDE_VERSION,
+        (v) => onNpm(v, root),
+        (m) => log(`::warning::${m}`),
+      );
   // LEDE_CLI replaces the npx command (for tests and local runs): a program and its arguments, split on spaces, never run by a shell.
-  const cli = env.LEDE_CLI ? env.LEDE_CLI.trim().split(/\s+/) : ['npx', '--yes', `@lede-lang/cli@${version}`];
+  const cli = env.LEDE_CLI ? env.LEDE_CLI.trim().split(/\s+/) : [...npmCommand('npx'), '--yes', `@lede-lang/cli@${version}`];
   const files = findFiles(root, env.LEDE_FILES || '**/*.lede', outDir);
   if (files.length === 0) throw new Error(`no .lede files match: ${(env.LEDE_FILES || '**/*.lede').split(/\r?\n/).join(', ')}`);
   // A name that starts with `-` would read as an option.
   const arg = (f) => (f.startsWith('-') ? `./${f}` : f);
   log(`lede ${version}: ${files.length} file${files.length === 1 ? '' : 's'}`);
   if (check) {
-    if (run(cli, ['check', ...(artifact ? ['--artifact'] : []), ...files.map(arg)], root) !== 0) throw new Error('lede check failed');
+    if (run(cli, ['check', ...(artifact ? ['--artifact'] : []), ...files.map(arg)], root) !== 0)
+      throw new Error('lede check found errors; they are listed above');
   }
   const built = [];
   for (const f of files) {

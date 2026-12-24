@@ -1,0 +1,44 @@
+@title Export API: version 2 guide
+@subtitle For developers moving from version 1
+@date 2026-12-01
+@palette paper
+@fonts clean
+@toc on
+
+Version 2 returns one stream instead of numbered pages. Version 1 stops on June 30, 2027.
+
+## What changes
+
+data changes = topic,version 1,version 2
+data changes += Paging,"page=1, page=2",one stream with a cursor
+data changes += Format,JSON only,JSON lines or CSV
+data changes += Rate limit,60 a minute,600 a minute
+data changes += Errors,a string,a code and a message
+
+table changes
+
+## A first request
+
+```sh
+curl -H "Authorization: Bearer $TOKEN" \
+  "https://api.example.com/v2/export?format=csv" -o export.csv
+```
+
+```js lines
+const res = await fetch(url, { headers });
+if (!res.ok) throw new Error(`export failed: ${res.status}`);
+for await (const line of lines(res.body)) save(JSON.parse(line));
+```
+
+## Resume after a break
+
+diagram resume sequence title="Picking up where the stream stopped"
+resume: app "Your app"
+resume: api "Export API"
+resume: app -> api : GET /v2/export
+resume: api --> app : rows and a cursor
+resume: note app : the connection drops
+resume: app -> api : GET /v2/export?after=cursor
+resume: api --> app : the remaining rows
+
+! Keep the last cursor you **saved**, not the last one you received.

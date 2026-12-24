@@ -2,10 +2,12 @@
 // tokens in light and dark, and the colours every palette shares. The renderer writes its stylesheet from this table, so there is one
 // copy of every hex value, and `contrast.ts` reads the surfaces the accent sits on from it. This file has no imports.
 //
-// There is no writer word that picks a preset yet (internal spec, lede-lang/meta): `paper` is the palette in force, and a `--theme`
-// file is laid over it. The other four are held to the same rules as `paper` by a test, so a later `@palette` has a table to read.
+// `@palette` picks one (spec §4.3, D74), `paper` when the page does not say; a `--theme` file replaces it.
 
 export const PALETTE_NAMES = ['paper', 'slate', 'sand', 'forest', 'plum'] as const;
+/** The typeface pairings `@fonts` takes (spec §4.3, D74). The stacks are the renderer's (`theme.ts`); the parser needs the names. */
+export const FONT_NAMES = ['editorial', 'clean', 'book', 'modern', 'humanist', 'slab'] as const;
+export type FontName = (typeof FONT_NAMES)[number];
 export type PaletteName = (typeof PALETTE_NAMES)[number];
 export type ThemeName = 'light' | 'dark';
 

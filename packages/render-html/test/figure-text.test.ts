@@ -27,7 +27,7 @@ test('figure titles are set in the sans face as written, not in mono capitals', 
   const css = /<style>([\s\S]*?)<\/style>/.exec((await compile('@title T\n\ntext')).html)![1];
   for (const sel of ['figcaption', 'caption']) {
     const rule = new RegExp(`(?:^|[}\\n])${sel}\\{([^}]*)\\}`).exec(css)?.[1] ?? '';
-    assert.match(rule, /var\(--sans\)/, sel);
+    assert.match(rule, /var\(--ui\)/, sel);
     assert.doesNotMatch(rule, /uppercase|var\(--mono\)/, sel);
   }
   assert.doesNotMatch(/\.dg \.elabel\{([^}]*)\}/.exec(css)![1], /var\(--mono\)/);
@@ -73,7 +73,7 @@ test('a group label and an edge label keep their case in the desktop and the pho
   }
   const css = /<style>([\s\S]*?)<\/style>/.exec((await compile(`${src}\n`)).html)![1];
   const rule = /\.dg \.glabel\{([^}]*)\}/.exec(css)![1];
-  assert.match(rule, /var\(--sans\)/);
+  assert.match(rule, /var\(--ui\)/);
   assert.doesNotMatch(rule, /var\(--mono\)|uppercase/);
 });
 
@@ -144,7 +144,7 @@ test('bar labels that would touch wrap onto two lines, so no category goes unnam
   // Short labels keep one line and the usual height.
   const short = await frag('data c = k,v; A,1; B,2; C,3\nchart bar c\n');
   assert.match(narrow(short), /viewBox="0 0 360 220"/);
-  assert.match(narrow(html), /viewBox="0 0 360 234"/);
+  assert.match(narrow(html), /viewBox="0 0 360 235"/);
 });
 
 test('the last value of a line keeps its room when it is wider than the axis labels', async () => {

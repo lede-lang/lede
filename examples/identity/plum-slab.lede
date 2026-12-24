@@ -1,0 +1,46 @@
+@title Season launch brief
+@subtitle The spring programme, on one page
+@author Marcus Webb, Programming
+@date 2027-01-15
+@palette plum
+@fonts slab
+
+kpi Shows | 24 | 9 premieres | neutral
+kpi Tickets sold | 11,300 | +18% on last spring | good
+kpi Subscriber renewals | 71% | 75% goal | bar
+
+## The offer
+
+cards
+### Six-show pass
+- Any six shows, one seat
+- Swap a date up to noon
+- **120** a season
+### Under-30 card (recommended)
+- Every show from the day before
+- Bring one friend at half price
+- **45** a season
+### Single tickets
+- Best choice of seats
+- From **18** a show
+
+## Sales so far
+
+data sales = week,Passes,Single tickets
+data sales += Week 1,2100,900
+data sales += Week 2,1400,1200
+data sales += Week 3,900,1500
+data sales += Week 4,700,2600
+
+chart bar sales stack title="Tickets by week"
+
+## Who does what
+
+data work = work,owner,due,status
+data work += Posters to print,Ada Lind,Jan 18,Done
+data work += Under-30 page live,Femi Cole,Jan 20,In progress
+data work += Press evening,Marcus Webb,Feb 2,Not started
+
+table work
+
+!! Posters say February 3 for the opening. The date is **February 4**. The reprint is booked.

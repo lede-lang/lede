@@ -9,6 +9,8 @@ Every page `lede build` writes is script-free; `@lede-lang/stream` is a viewer t
 they are written. The viewer's script runs in your page. The page it draws is inside an `iframe` sandboxed with
 `allow-same-origin` and no `allow-scripts`, under the policy a built page carries, so nothing in the model's output can run.
 
+The package is not on npm yet. Until it is, use it from a checkout of [the repository](https://github.com/lede-lang/lede); this is the command once it is there:
+
 ```sh
 npm install @lede-lang/stream     # brings @lede-lang/html and @lede-lang/core
 ```

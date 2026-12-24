@@ -7,7 +7,7 @@ import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, symlin
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { findFiles, flag, globRegExp, main, outputFor, resolveVersion } from '../../../action/build.mjs';
+import { findFiles, flag, globRegExp, main, npmCommand, outputFor, publishedVersion, resolveVersion } from '../../../action/build.mjs';
 
 const ACTION = new URL('../../../action/', import.meta.url).pathname;
 const CLI = new URL('../src/cli.ts', import.meta.url).pathname;
@@ -62,6 +62,30 @@ test('the version defaults to the action release for a version tag and to latest
   assert.equal(resolveVersion('v0.2.1', 'main'), '0.2.1');
   assert.equal(resolveVersion('next', 'main'), 'next');
   for (const bad of ['0.2.1; rm -rf /', '$(id)', 'a b', '--yes', '../x']) assert.throws(() => resolveVersion(bad, ''), /not a version/);
+});
+
+test('a tag whose CLI is not on npm runs the latest with a warning; a version the workflow names is never replaced', () => {
+  const said: string[] = [];
+  const pick = (v: string, input: string, has: boolean) =>
+    publishedVersion(
+      v,
+      input,
+      () => has,
+      (m: string) => said.push(m),
+    );
+  assert.equal(pick('0.2.19', '', true), '0.2.19');
+  assert.equal(pick('latest', '', false), 'latest');
+  assert.deepEqual(said, []);
+  assert.equal(pick('0.2.19', '', false), 'latest');
+  assert.match(said[0], /no @lede-lang\/cli 0\.2\.19/);
+  assert.throws(() => pick('9.9.9', '9.9.9', false), /no @lede-lang\/cli 9\.9\.9/);
+});
+
+test('npm and npx run without a shell on Windows too, where they are .cmd files', () => {
+  assert.deepEqual(npmCommand('npx', 'linux'), ['npx']);
+  const [node, script] = npmCommand('npx', 'win32', '/n/node.exe');
+  assert.equal(node, '/n/node.exe');
+  assert.match(script, /npm.bin.npx-cli\.js$/);
 });
 
 test('flag reads true and false and refuses the rest', () => {
@@ -145,7 +169,7 @@ test('a custom out-dir and file list, and artifact mode', () => {
 test('check fails the run on an error, and check=false builds anyway or fails on the build', () => {
   const root = site();
   writeFileSync(join(root, 'bad.lede'), 'table nothing\n');
-  assert.throws(() => main(env(root), () => {}), /lede check failed/);
+  assert.throws(() => main(env(root), () => {}), /lede check found errors/);
   assert.ok(!existsSync(join(root, '_site/a.html')));
   assert.throws(() => main(env(root, { LEDE_CHECK: 'false' }), () => {}), /lede build failed for bad\.lede/);
 });

@@ -157,8 +157,17 @@ export function plain(src: string): string {
   return s.replace(BOLD, '$1').replace(EM_STAR, '$1$2');
 }
 
+/** Scripts set in full-width cells and written without spaces: Han, kana, Hangul and the full-width forms. A line may break at any of them. */
+const FULL_WIDTH =
+  /[\u1100-\u115f\u2e80-\u303f\u3041-\u33ff\u3400-\u4dbf\u4e00-\u9fff\ua960-\ua97f\uac00-\ud7a3\uf900-\ufaff\ufe30-\ufe4f\uff01-\uff60\uffe0-\uffe6\u{20000}-\u{3fffd}]/u;
+
+/** Emoji and pictographs: as wide as a full-width character, but a line does not break inside a run of them (a joined emoji is several). */
+const PICTOGRAPH = /[\u{1f300}-\u{1faff}]/u;
+const isWideChar = (ch: string): boolean => ch > '\u10ff' && (FULL_WIDTH.test(ch) || PICTOGRAPH.test(ch));
+
 // Approximate advance widths (em) for a system sans at regular weight.
 function charW(ch: string): number {
+  if (ch > '\u10ff') return isWideChar(ch) ? 1 : 0.55;
   if (/[ilI.,:;'|!]/.test(ch)) return 0.28;
   if (/[fjrt()[\]\- ]/.test(ch)) return 0.36;
   if (/[mwMW@]/.test(ch)) return 0.86;
@@ -168,7 +177,11 @@ function charW(ch: string): number {
 }
 
 export function textWidth(s: string, size: number, opts: { mono?: boolean; bold?: boolean } = {}): number {
-  if (opts.mono) return s.length * 0.62 * size;
+  if (opts.mono) {
+    let cells = 0;
+    for (const ch of s) cells += isWideChar(ch) ? 1 : 0.62 * ch.length;
+    return cells * size;
+  }
   let w = 0;
   for (const ch of s) w += charW(ch);
   return w * size * (opts.bold ? 1.07 : 1);
@@ -185,16 +198,48 @@ export const edgeLabelW = (s: string, size: number, drawn = size, bold = false):
 /** Estimated width of a label drawn in the interface sans at weight 500 (`bold`: 600), with the usual margin for a wider real font. */
 export const sansLabelW = (s: string, size: number, bold = false): number => textWidth(s, size, { bold }) * 1.06;
 
-/** Greedy word wrap of `label` to lines of at most `max` units at `size` (a single word is never split). */
+/**
+ * The pieces of `s` a line may break between: its words, and each full-width character of a word that holds any. `gap` is what
+ * joins a piece to the one before it on a line, a space or nothing.
+ */
+export function breakable(s: string): { text: string; gap: ' ' | '' }[] {
+  const out: { text: string; gap: ' ' | '' }[] = [];
+  for (const word of s.split(/\s+/).filter(Boolean)) {
+    if (!FULL_WIDTH.test(word)) {
+      out.push({ text: word, gap: ' ' });
+      continue;
+    }
+    let run = '';
+    let gap = ' ' as ' ' | '';
+    const push = (text: string) => {
+      if (!text) return;
+      out.push({ text, gap });
+      gap = '';
+    };
+    for (const ch of word) {
+      // Closing punctuation stays with the character before it, so no line starts with one.
+      if (/[\u3001\u3002\uff0c\uff0e\uff1a\uff1b\uff01\uff1f\uff09\u300d\u300f\u3011\u30fc]/.test(ch) && run === '' && gap === '')
+        out[out.length - 1].text += ch;
+      else if (FULL_WIDTH.test(ch)) {
+        push(run);
+        run = '';
+        push(ch);
+      } else run += ch;
+    }
+    push(run);
+  }
+  return out;
+}
+
+/** Greedy wrap of `label` to lines of at most `max` units at `size` (a single word is never split, unless it is written without spaces). */
 export function wrapTo(label: string, max: number, size = 13, opts: { mono?: boolean; bold?: boolean } = { bold: true }): string[] {
-  const words = label.split(/\s+/).filter(Boolean);
   const lines: string[] = [];
   let cur = '';
-  for (const w of words) {
-    const next = cur ? `${cur} ${w}` : w;
+  for (const { text, gap } of breakable(label)) {
+    const next = cur ? `${cur}${gap}${text}` : text;
     if (cur && textWidth(next, size, opts) > max) {
       lines.push(cur);
-      cur = w;
+      cur = text;
     } else cur = next;
   }
   if (cur) lines.push(cur);
@@ -203,15 +248,41 @@ export function wrapTo(label: string, max: number, size = 13, opts: { mono?: boo
 
 export const snap4 = (v: number): number => Math.ceil(v / 4) * 4;
 
+/** An id from a heading: its letters, marks and digits in any script, lowercased, with `-` for each space, at most 60 characters. */
 export function slug(s: string): string {
-  return (
-    plain(s)
-      .toLowerCase()
-      .replace(/[^\w\s-]/g, '')
-      .trim()
-      .replace(/\s+/g, '-')
-      .slice(0, 60) || 'section'
-  );
+  const id = plain(s)
+    .normalize('NFC')
+    .toLowerCase()
+    .replace(/[^\p{L}\p{M}\p{N}_\s-]/gu, '')
+    .trim()
+    .replace(/\s+/g, '-');
+  return Array.from(id).slice(0, 60).join('') || 'section';
+}
+
+/**
+ * The ids the compiler gives to something other than a heading: the end of the contents bar, the shell's data, a decision, and the parts of
+ * a chart or a diagram (`c1w-t`, `d3-a-bad`). A new kind of id must fit it; `page-output.test.ts` checks every id of a page with each.
+ */
+const RESERVED_ID = /^(contents-end|lede-shell|dc\d+|[cd]\d+[a-z]?-[a-z].*)$/;
+
+/**
+ * `base`, else `base-2`, `base-3`, ...: an id that is not `taken`. One the compiler keeps for itself starts with `section-` instead. The
+ * number is found by doubling and then halving, not by counting, so a page of ten thousand equal headings does not take a minute; in
+ * an unbroken run of numbers it is the next one.
+ */
+export function freeId(base: string, taken: (id: string) => boolean): string {
+  if (RESERVED_ID.test(base)) base = `section-${base}`;
+  if (!taken(base)) return base;
+  const used = (n: number) => taken(`${base}-${n}`);
+  let free = 2;
+  while (used(free)) free *= 2;
+  // `below` is used, or is 1, which stands for `base` itself.
+  for (let below = Math.floor(free / 2); free - below > 1;) {
+    const mid = (below + free) >> 1;
+    if (used(mid)) below = mid;
+    else free = mid;
+  }
+  return `${base}-${free}`;
 }
 
 export function fmtNum(v: number): string {

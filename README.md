@@ -112,7 +112,7 @@ could not do; the [reference](https://ledelang.dev/reference/) has every keyword
 | `packages/core` | Streaming parser: lines in, typed AST and diagnostics out |
 | `packages/render-html` | AST to page: charts, elkjs diagrams, tables, theme |
 | `packages/cli` | `lede build`, `lede watch`, `lede check`, `lede ast` |
-| `packages/stream` | A browser viewer that shows a page while the model is still writing it ([README](packages/stream/README.md)) |
+| `packages/stream` | A browser viewer that shows a page while the model is still writing it (not on npm yet; [README](packages/stream/README.md)) |
 | `packages/mcp` | A stdio MCP server with check, compile and spec tools (private, not on npm; [README](packages/mcp/README.md)) |
 | `scripts/pack.ts`, `scripts/bundle-browser.ts`, `test/pack.test.ts` | Build and pack the npm tarballs, each library with a browser bundle in `dist/browser/`; install and run them (`pnpm test:pack`) |
 | `conformance/` | `.lede` cases with expected AST JSON, and error cases with expected diagnostics |
@@ -121,7 +121,7 @@ could not do; the [reference](https://ledelang.dev/reference/) has every keyword
 | `editors/` | A TextMate grammar and a VS Code folder: highlighting only, unpublished ([README](editors/README.md)) |
 | `action/` | A composite GitHub Action that builds `.lede` files ([README](action/README.md)) |
 | `demos/exfil/` | Exfiltration demo: what a poisoned brief makes a page fetch, in HTML, Markdown and Lede |
-| `docs/` | When not to use Lede, implementing it in another language, issue triage; `docs/img/` holds this README's screenshots |
+| `docs/` | [What each message means](docs/troubleshooting.md), [accessibility](docs/accessibility.md), when not to use Lede, implementing it in another language, issue triage; `docs/img/` holds this README's screenshots |
 | `DECISIONS.md` | Design, format, renderer and benchmark-method decisions (ADR log) |
 
 ## Install the skill
@@ -192,10 +192,10 @@ const { html, doc } = await compile('# Hello\n\nkpi Uptime | 99.97% | +0.02 pts 
 ```
 
 To show a page while a model is still writing it, [`@lede-lang/stream`](packages/stream/README.md) is a browser viewer: hand
-`LedeStreamView` the chunks and the page grows inside a sandboxed frame. Every page `lede build` writes is script-free;
+`LedeStreamView` the chunks and the page grows inside a sandboxed frame. It is not on npm yet; use it from a checkout. Every page `lede build` writes is script-free;
 `@lede-lang/stream` is a viewer that carries script and shows those pages as they are written.
 
-The four published packages share one version (the private `packages/mcp` carries it too). To run from a checkout instead: after `pnpm install` (below),
+The four packages share one version (the private `packages/mcp` carries it too). To run from a checkout instead: after `pnpm install` (below),
 `alias lede="node $PWD/packages/cli/src/cli.ts"`.
 
 ## Use

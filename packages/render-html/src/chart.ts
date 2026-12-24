@@ -4,7 +4,7 @@ import { esc, fmtNum, inline, maxOf, minOf, plain, textWidth, wrapTo } from './u
 
 const FONT = 12;
 const TARGET_FONT = 12;
-const X_LINE = 14; // height of a second line of x labels
+const X_LINE = 15; // height of a second line of x labels
 
 export function niceTicks(lo: number, hi: number, n = 5): number[] {
   // A range that is not a range (an end that is not finite, or `hi` below `lo`) still gets an axis: a renderer never writes NaN.
@@ -164,11 +164,20 @@ function seriesOf(c: ChartBlock, d: DataSet): { xs: string[]; series: Series[] }
   return { xs, series };
 }
 
+/** The class that dashes a line of a line chart, so its series are told apart without their colours; the first line stays solid. */
+const dashOf = (c: ChartBlock, j: number): string => (c.kind === 'line' && j > 0 ? ` ln${((j - 1) % 3) + 2}` : '');
+
 /** Renders a chart as a figure holding a wide and a narrow SVG (CSS shows one), a legend and a data table. */
 export interface ChartOpts {
   /** Content width in px of the figure's SVG when the chart sits in a grid cell; absent outside grids. */
   cellWidth?: number;
+  /** Width of the desktop drawing outside a grid cell. The figure scales it to its own width, and its text with it. */
+  width?: number;
 }
+
+/** The desktop drawing's width in the reading column, and across a dashboard's: close to each figure's own width, so text keeps its size. */
+const COLUMN_W = 640;
+export const DASH_W = 820;
 
 export function renderChart(c: ChartBlock, d: DataSet, uid: string, opts: ChartOpts = {}): string {
   if (c.kind === 'range') return renderRange(c, d, uid, opts);
@@ -179,7 +188,7 @@ export function renderChart(c: ChartBlock, d: DataSet, uid: string, opts: ChartO
   const hatched = hatchSet(c, xs);
   const legend =
     series.length > 1
-      ? `<div class="legend" aria-hidden="true">${series.map((s) => `<span><i class="${s.cls}"></i>${esc(s.name)}</span>`).join('')}${hatched.size ? '<span><i class="hatch-k"></i>estimate</span>' : ''}</div>`
+      ? `<div class="legend" aria-hidden="true">${series.map((s, j) => `<span><i class="${s.cls}${dashOf(c, j)}"></i>${esc(s.name)}</span>`).join('')}${hatched.size ? '<span><i class="hatch-k"></i>estimate</span>' : ''}</div>`
       : '';
   const label = plain(c.title ?? `${c.kind} chart of ${c.y.join(', ')}`);
   currentFormat = valueFormat(series.flatMap((x) => x.values).filter((v): v is number => v !== null));
@@ -193,7 +202,7 @@ export function renderChart(c: ChartBlock, d: DataSet, uid: string, opts: ChartO
   // In a grid cell the desktop drawing is made at the cell's own width (CSS shows it from 720px up).
   const wide = cw
     ? `<div class="chart-wide chart-cell">${svg(c, xs, series, cw, `${uid}c`, label, desc, marks, focusX)}</div>`
-    : `<div class="chart-wide">${svg(c, xs, series, 640, `${uid}w`, label, desc, marks, focusX)}</div>`;
+    : `<div class="chart-wide">${svg(c, xs, series, opts.width ?? COLUMN_W, `${uid}w`, label, desc, marks, focusX)}</div>`;
   const narrow = svg(c, xs, series, 360, `${uid}n`, label, desc, marks, focusX);
   currentFormat = fmtNum;
   return `<figure class="viz chart-fig">${title}${legend}${wide}<div class="chart-narrow">${narrow}</div>${table}</figure>`;
@@ -578,8 +587,11 @@ function svg(
     const put = (text: string, x: number, y: number, dir: 1 | -1) => {
       const w = textWidth(text, FONT) * FS;
       let step = 0;
+      // The target's rule runs the width of the plot, so a label it would strike through is lifted as from another label.
+      const ruleY = c.target ? sy(c.target.value) : NaN;
       const clashes = (yy: number) =>
-        placed.filter((p) => x - w / 2 - 2 < p.x1 && p.x0 < x + w / 2 + 2 && yy - 12 < p.y1 && p.y0 < yy + 3).length;
+        placed.filter((p) => x - w / 2 - 2 < p.x1 && p.x0 < x + w / 2 + 2 && yy - 12 < p.y1 && p.y0 < yy + 3).length +
+        (yy - 13 < ruleY && ruleY < yy + 4 ? 1 : 0);
       while (step < 5 && clashes(y + dir * 14 * step)) step++;
       if (step === 5) step = [0, 1, 2, 3, 4].reduce((best, k) => (clashes(y + dir * 14 * k) < clashes(y + dir * 14 * best) ? k : best), 0);
       const yy = y + dir * 14 * step;
@@ -671,7 +683,7 @@ function svg(
     const inPlot = (y: number): number => Math.min(Math.max(y, T), H - B);
     const ends: { y: number; name: string; cls: string; v: number }[] = [];
     const allPts: { i: number; x: number; y: number; v: number }[] = [];
-    series.forEach((s) => {
+    series.forEach((s, j) => {
       const pts: [number, number, number][] = [];
       const basePts: [number, number][] = [];
       s.values.forEach((v, i) => {
@@ -691,7 +703,7 @@ function svg(
           .join(' ');
         out.push(`<polygon class="${s.cls} area" fill="currentColor" points="${line} ${back}"/>`);
       }
-      out.push(`<polyline class="${s.cls} line" fill="none" stroke="currentColor" points="${line}"/>`);
+      out.push(`<polyline class="${s.cls} line${dashOf(c, j)}" fill="none" stroke="currentColor" points="${line}"/>`);
       if (n <= 16 && c.kind === 'line') {
         for (const [px, py] of pts.slice(0, -1))
           out.push(`<circle class="${s.cls} pt" cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="3" fill="currentColor"/>`);
@@ -768,8 +780,10 @@ function svg(
       for (let x = tl.x; x - tw >= L; x -= 6) {
         const box: Box = { x0: x - tw - 2, x1: x + 2, y0: y + dy - 13, y1: y + dy + 4 };
         if (box.y0 < 0 || box.y1 > H - B) continue;
-        const cost = tl.x - x + pen;
-        if (cost >= best.cost) break;
+        // Over a bar the label is legible only by its outline, so a spot clear of the bars is worth a move.
+        const overBar = segs.some((s) => box.x0 < s.x0 + bw && s.x0 < box.x1 && box.y0 < sy(s.a) && sy(s.b) < box.y1);
+        const cost = tl.x - x + pen + (overBar ? 400 : 0);
+        if (cost >= best.cost) continue;
         const hitsVal = valBoxes.some((v) => box.x0 < v.x1 && v.x0 < box.x1 && box.y0 < v.y1 && v.y0 < box.y1);
         const hitsRule = flags ? flags.rules.some((r) => r > box.x0 && r < box.x1) : false;
         if (!hitsVal && !hitsRule) best = { x, y: y + dy, cost };
@@ -1212,7 +1226,7 @@ function renderRange(c: ChartBlock, d: DataSet, uid: string, opts: ChartOpts): s
   const draw = (W: number, id: string) => rangeSvg(c, rows, axis, target, bands, W, id, label, desc);
   const wide = cw
     ? `<div class="chart-wide chart-cell">${draw(cw, `${uid}c`)}</div>`
-    : `<div class="chart-wide">${draw(640, `${uid}w`)}</div>`;
+    : `<div class="chart-wide">${draw(opts.width ?? COLUMN_W, `${uid}w`)}</div>`;
   const narrow = draw(360, `${uid}n`);
   currentFormat = fmtNum;
   return `<figure class="viz chart-fig">${title}${legend}${wide}<div class="chart-narrow">${narrow}</div>${table}</figure>`;

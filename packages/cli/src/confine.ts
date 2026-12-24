@@ -1,6 +1,8 @@
 // The one place that decides whether a path a document names may be read: `data x < file.csv` and local images both come here.
 import { readFileSync, realpathSync, statSync } from 'node:fs';
 import { dirname, resolve, sep } from 'node:path';
+import { SOURCE_MAX } from '@lede-lang/core';
+import { EncodingError, decode } from './text.ts';
 
 /** A path that cannot be used: it is `outside` the document's directory tree, or `missing` (not there, or not readable). */
 export class Unreachable extends Error {
@@ -51,16 +53,14 @@ export function confine(base: string, p: string, realBase: string = realpathSync
   return full;
 }
 
-/** The largest file a document may load, in bytes. */
-const MAX_FILE_BYTES = 5 * 1024 * 1024;
-
 /** The text of `p`, confined to `base` (see `confine`) and at most 5 MB, with the path it was read from. */
 export function readConfined(base: string, p: string, realBase?: string): { full: string; text: string } {
   const full = confine(base, p, realBase);
   try {
-    if (statSync(full).size > MAX_FILE_BYTES) throw new Error(`${p} is larger than 5 MB`);
-    return { full, text: readFileSync(full, 'utf8') };
+    if (statSync(full).size > SOURCE_MAX) throw new Error(`${p} is larger than ${SOURCE_MAX / 1024 / 1024} MB`);
+    return { full, text: decode(readFileSync(full)) };
   } catch (e) {
+    if (e instanceof EncodingError) throw new Error(`${p}: ${e.message}`, { cause: e });
     throw (e as NodeJS.ErrnoException).code === undefined ? e : unreadable(p, e as NodeJS.ErrnoException);
   }
 }

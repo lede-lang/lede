@@ -1,4 +1,5 @@
 import type { DiagramBlock, DiagramEdge, DiagramGroup, DiagramNode, EdgeTone } from '@lede-lang/core';
+import { diagramExcess } from '@lede-lang/core';
 import { layout } from './elk.ts';
 import { edgeLabelW, esc, inline, maxOf, plain, snap4, textWidth, wrapTo } from './util.ts';
 
@@ -1356,6 +1357,8 @@ function cachedLayoutsOf(d: DiagramBlock, dash: boolean): Promise<Layouts> {
  * diagram as a numbered list (`ol.seqlist.flowlist`) instead of an unreadable or sideways-scrolling drawing.
  */
 export async function renderFlow(d: DiagramBlock, uid: string, cached = false, dash = false): Promise<string> {
+  // Too much to lay out (the parser says so, E `diagram-size`): the list, so a page built anyway still holds every edge.
+  if (diagramExcess(d)) return figure(d, flowList(d), 736, 240);
   const { desk, phone, lr } = await (cached ? cachedLayoutsOf(d, dash) : layoutsFor(d, dash));
   const h = drawPlaced(desk.d, desk.p, uid, false);
   // `data-dir` names the direction only when the renderer chose it: a diagram left to right that was not written so.
@@ -1594,5 +1597,12 @@ function describeFlow(d: DiagramBlock): string {
     const words = edgeWords(e);
     return `${name(e.from)} ${e.both ? '↔' : '→'} ${name(e.to)}${words ? ` (${words})` : ''}`;
   });
-  return [`${d.nodes.length} nodes.`, groups.join('. '), edges.join('; ')].filter(Boolean).join(' ');
+  // What the drawing says in a node besides its name, and the nodes no edge names.
+  const joined = new Set(d.edges.flatMap((e) => [e.from, e.to]));
+  const nodes = d.nodes.flatMap((n) => {
+    const more = [n.kind, n.sub].filter(Boolean).join(', ');
+    return more ? [`${n.label} (${more})`] : joined.has(n.id) ? [] : [n.label];
+  });
+  const parts = [`${d.nodes.length} nodes${nodes.length ? `: ${nodes.join('; ')}` : ''}`, ...groups, edges.join('; ')];
+  return parts.filter(Boolean).join('. ');
 }
