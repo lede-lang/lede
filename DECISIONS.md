@@ -769,6 +769,29 @@ on at least 95% of pages. Results: appended below when the first run completes (
 whole-page re-render per token, deciding layout only at the end, an unlatched prose rule, a shadow root instead of a frame, ids from
 line numbers, a subpath of `@lede-lang/html`, an asynchronous push, running the `--shell` runtime inside the viewer.
 
+Result 2026-12-24, the 180 v0.4 pages at 50 tokens a second (`bench/results/stream-v04.json`, `stream-v04-phone.json`; the renderer of `450c689`,
+eight pages at a time on a four-core cloud machine). Of the three bars, one is met on every device, one on nearly every desktop page, and
+one is not met.
+
+| | Bar | Desktop, 1280 px | Phone, 360 px, CPU slowed 4 times |
+|---|---|---|---|
+| First block painted within a frame | 16.7 ms | 178 of 180 pages | 1 of 180, mean 60 ms |
+| Layout shift | under 0.05 | 168 of 180, worst 0.102 | 76 of 180, worst 0.133 |
+| Equal to `lede build` before the settle | 95% of pages | 178 of 180 (98.9%) | 178 of 180 |
+
+The same tasks' HTML, streamed the same way, painted in 0.7 ms on the desktop and 3.8 ms on the phone, with a mean shift of 0.007 and 0.006
+against Lede's 0.030 and 0.043. So the viewer is not ahead of streamed HTML on either measure once writing has begun. Its lead is that a Lede
+page is written in far fewer tokens (D50).
+
+Two causes explain the shift on the pages looked at. The contents bar (D70) is put in above text the reader already sees when the fourth
+section arrives, which moves the page down 49 px on a desktop and 67 to 81 px on a phone. And a page found to be a dashboard part way through
+(D80) widens its column from 46rem to 64rem on a desktop. Both rules came after this entry. A fix has to change when the viewer applies them, so
+it is a decision of its own.
+
+Timing depends on what else the machine runs. Eight phone pages run one at a time painted their first block in 31 ms, against 55 ms for the same
+eight in the full run, still over the bar. Of the 12 desktop pages whose slower blocks passed 16.7 ms, 8 did so again when run two at a time. On
+the desktop no page had a long task; on both, no page went over 64 MB or regrouped.
+
 ## D69. Fresh held-out set, tasks 131-185, written and hashed before the refinement test
 Five tasks per category over eleven categories, written in one pass by an isolated Sonnet 5.5 subagent whose whole prompt was
 `bench/prompts/tasks-writer.md` followed by the verbatim `bench/tasks/41-*.json` to `50-*.json` (handed to it as one file it read;

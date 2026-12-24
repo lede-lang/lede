@@ -7,7 +7,7 @@
 //                                  [--screencast]
 // Writes bench/results/stream-<tag>.json and prints the gate. `--cpu N` throttles the CPU N times and narrows the viewport to
 // 360 px (the phone row; the tag gains `-phone`). `--screencast` checks the paint proxy on the first ten pages against the frames
-// Chromium actually presented. Not part of `pnpm test`: the 180 pages take about half an hour at the default settings.
+// Chromium actually presented. Not part of `pnpm test`: the 180 pages take about half an hour on four cores at the default settings.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
@@ -193,7 +193,9 @@ async function main(): Promise<void> {
   rows.sort((a, b) => a.tier.localeCompare(b.tier) || a.id - b.id || a.arm.localeCompare(b.arm));
   const out = join(ROOT, 'bench', 'results', `stream-${TAG}.json`);
   const settings = { tiers: TIERS, ids: [FROM, TO], rate: RATE, cpu: CPU, parallel: PARALLEL, viewport: CPU > 1 ? 360 : 1280 };
-  writeFileSync(out, `${JSON.stringify({ settings, gate: gate(rows), rows }, null, 1)}\n`);
+  // The write times serve the screencast check above; they are most of the file's size and say nothing afterwards.
+  const slim = (key: string, value: unknown) => (key === 'marks' ? undefined : value);
+  writeFileSync(out, `${JSON.stringify({ settings, gate: gate(rows), rows }, slim, 1)}\n`);
   console.log(`${rows.length} rows written to ${out}\n${gateText(rows)}`);
 }
 
