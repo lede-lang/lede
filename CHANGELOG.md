@@ -1,5 +1,31 @@
 # Changelog
 
+## <small>0.2.25 (2026-12-24)</small>
+
+* build(deps): Bump es-toolkit from 1.52.0 to 1.54.0 (#72) ([81be22b](https://github.com/lede-lang/lede/commit/81be22b)), closes [#72](https://github.com/lede-lang/lede/issues/72)
+
+## <small>0.2.24 (2026-12-24)</small>
+
+* build(deps-dev): Bump the dev-tooling group across 1 directory with 4 updates (#62) ([0c4ef24](https://github.com/lede-lang/lede/commit/0c4ef24)), closes [#62](https://github.com/lede-lang/lede/issues/62)
+
+## <small>0.2.23 (2026-12-24)</small>
+
+* refactor: write four statements without the void operator (#73) ([8b971a5](https://github.com/lede-lang/lede/commit/8b971a5)), closes [#73](https://github.com/lede-lang/lede/issues/73)
+
+## <small>0.2.22 (2026-12-24)</small>
+
+* build(deps): Bump @anthropic-ai/sdk (#63) ([bf33bc9](https://github.com/lede-lang/lede/commit/bf33bc9)), closes [#63](https://github.com/lede-lang/lede/issues/63)
+* build(deps): Bump cross-spawn from 7.0.6 to 7.1.2 (#59) ([d9fa6bf](https://github.com/lede-lang/lede/commit/d9fa6bf)), closes [#59](https://github.com/lede-lang/lede/issues/59)
+* build(deps): Bump dompurify from 3.4.17 to 3.5.1 (#60) ([8c3205d](https://github.com/lede-lang/lede/commit/8c3205d)), closes [#60](https://github.com/lede-lang/lede/issues/60)
+* ci(deps): Bump actions/setup-node (#65) ([94ca55e](https://github.com/lede-lang/lede/commit/94ca55e)), closes [#65](https://github.com/lede-lang/lede/issues/65)
+* feat: contents bar, fonts, palettes, right-to-left pages and text in any script ([450c689](https://github.com/lede-lang/lede/commit/450c689))
+* feat: refuse what cannot be read or drawn, and warn on settings that do nothing ([450c689](https://github.com/lede-lang/lede/commit/450c689))
+* fix: fit a wide table on a printed page ([450c689](https://github.com/lede-lang/lede/commit/450c689))
+* fix: keep the last good page when a file cannot be read, and mend what review found ([450c689](https://github.com/lede-lang/lede/commit/450c689))
+* fix(action): use the latest CLI when a tag's own is not on npm, and check three systems in CI ([450c689](https://github.com/lede-lang/lede/commit/450c689))
+* docs: specify limits, settings, the contents bar and other scripts, and record D94 ([450c689](https://github.com/lede-lang/lede/commit/450c689))
+* refactor: say each rule of the new settings and limits in one place ([450c689](https://github.com/lede-lang/lede/commit/450c689))
+
 ## <small>0.2.21 (2026-12-22)</small>
 
 * fix: keep charts inside their plot, and mend what a full scan found (#70) ([5f40880](https://github.com/lede-lang/lede/commit/5f40880)), closes [#70](https://github.com/lede-lang/lede/issues/70)
