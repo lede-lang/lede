@@ -7,7 +7,7 @@
 //                                  [--screencast]
 // Writes bench/results/stream-<tag>.json and prints the gate. `--cpu N` throttles the CPU N times and narrows the viewport to
 // 360 px (the phone row; the tag gains `-phone`). `--screencast` checks the paint proxy on the first ten pages against the frames
-// Chromium actually presented. Not part of `pnpm test`: the 180 pages take about half an hour at the default settings.
+// Chromium actually presented. Not part of `pnpm test`: the 180 pages take about half an hour on four cores at the default settings.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
@@ -56,8 +56,6 @@ interface Figures {
   unitPaintP50: number | null;
   unitPaintP95: number | null;
   units: number;
-  /** Epoch milliseconds of each measured write, for the screencast check. */
-  marks: number[];
   /** How far the stream ran behind its clock by the end. */
   lateMs: number;
   cls: number;
@@ -139,11 +137,12 @@ async function main(): Promise<void> {
       if (cast) await cdp.send('Page.stopScreencast');
       await cdp.send('Performance.enable');
       const { metrics } = await cdp.send('Performance.getMetrics');
-      const f = figures as Figures;
-      const first = f.marks[0];
+      // The write times serve only the screencast check; they would be most of the results file.
+      const { marks, ...rest } = figures as Figures & { marks: number[] };
+      const first = marks[0];
       const shown = first === undefined ? undefined : presented.find((t) => t >= first);
       return {
-        figures: f,
+        figures: rest,
         heapMb: (metrics.find((m) => m.name === 'JSHeapUsedSize')?.value ?? 0) / 2 ** 20,
         elkLoaded: asked.some((u) => elkFiles.has(u.slice(u.lastIndexOf('/') + 1))),
         screencastFirstMs: cast ? (shown === undefined || first === undefined ? null : shown - first) : undefined,

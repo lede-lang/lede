@@ -1,0 +1,105 @@
+@title Checkout button: play, then purple
+@subtitle Tune the click animation, then copy the winning values back
+@author Frontend prototype notes
+@date 2026-10-19
+
+! Start from a preset, move the sliders, and copy the block at the bottom back to the agent. The page shows the numbers; the button itself runs in your own copy.
+
+kpi Total duration | 760 ms | Playful preset | neutral
+kpi Purple reached | 540 ms | 70% of the run | neutral
+kpi Peak squish | 0.94x | scale at press | neutral
+kpi Final color | #7C3AED | violet-600 | neutral
+
+## What happens on click
+
+The button runs four overlapping phases. The play animation is the icon morph (cart to play triangle to check). The purple fill starts before the morph ends, so the color change feels like part of the motion and not an afterthought.
+
+data phases = phase,start,end; Press squish,0,90; Play icon morph,60,420; Fill to purple,300,540; Settle and check,540,760
+chart range phases from=start to=end target="540 purple" title="Animation timeline (ms)"
+
+1. Press: button scales down to the peak squish value.
+2. Play: the cart icon morphs into a play triangle, then a check mark.
+3. Fill: the background sweeps from the brand blue to purple, left to right.
+4. Settle: scale returns to 1.0 with a small overshoot, then the label reads "Paid".
+
+## Parameters to tune
+
+Change one at a time and keep the rest where they are.
+
+param press | Press scale: how hard the button squishes | 0.94 0.85 1 0.01
+param press_ms | Press duration, ms | 90 40 200 10
+param morph_ms | Icon morph duration, ms | 360 150 700 10
+param delay_ms | Fill delay, ms: when purple starts after the click | 300 0 500 10
+param fill_ms | Fill duration, ms | 240 100 600 10
+param overshoot | Overshoot: the bounce past 1.0 when settling | 1.04 1 1.12 0.01
+param stagger_ms | Stagger, ms: the gap between icon layers | 60 0 120 10
+
+choose easing | ease-out, ease-in-out, linear, "cubic-bezier(0.34, 1.56, 0.64, 1)" | Which easing? The cubic-bezier is the spring.
+choose direction | left to right, center out, top down | Which way does the purple fill?
+choose icons | "cart, play, check", "cart, check", play only | Which icon sequence?
+choose shade | #7C3AED, #8B5CF6, #6D28D9 | Which purple?
+choose reduced | instant swap, fade only | What does reduced motion get?
+
+## Starting presets
+
+preset snappy | Snappy | press=0.96; press_ms=60; morph_ms=220; delay_ms=180; fill_ms=160; overshoot=1; stagger_ms=30; easing=ease-out; direction=left to right; icons="cart, play, check"; shade=#7C3AED; reduced=fade only
+preset playful | Playful | press=0.94; press_ms=90; morph_ms=360; delay_ms=300; fill_ms=240; overshoot=1.04; stagger_ms=60; easing="cubic-bezier(0.34, 1.56, 0.64, 1)"; direction=left to right; icons="cart, play, check"; shade=#7C3AED; reduced=fade only
+preset theatrical | Theatrical | press=0.9; press_ms=120; morph_ms=520; delay_ms=380; fill_ms=360; overshoot=1.08; stagger_ms=90; easing="cubic-bezier(0.34, 1.56, 0.64, 1)"; direction=left to right; icons="cart, play, check"; shade=#7C3AED; reduced=fade only
+
+Snappy runs in about 480 ms and feels like a native control. Playful is the default at 760 ms. Theatrical takes about 1000 ms: fun once, tiring on the third purchase.
+
+## Easing curves compared
+
+Progress of the fill (0 to 100) over its duration, sampled at 10 steps. Spring overshoots past 100 and settles; that overshoot is what reads as "playful".
+
+data ease = step,ease-out,ease-in-out,spring,linear; 0,0,0,0,0; 1,27,5,22,10; 2,49,18,58,20; 3,66,35,92,30; 4,79,50,110,40; 5,88,65,108,50; 6,94,78,103,60; 7,97,88,100,70; 8,99,95,100,80; 9,100,99,100,90; 10,100,100,100,100
+chart line ease x=step y=ease-out,ease-in-out,spring,linear title="Fill progress by easing" unit=%
+
+## The values as code
+
+template css | CSS custom properties
+```css
+.checkout-btn {
+  --press-scale: {press};
+  --press-ms: {press_ms}ms;
+  --morph-ms: {morph_ms}ms;
+  --fill-delay-ms: {delay_ms}ms;
+  --fill-ms: {fill_ms}ms;
+  --overshoot: {overshoot};
+  --stagger-ms: {stagger_ms}ms;
+  --easing: {easing};
+  --fill-color: {shade};
+}
+```
+
+template config | JSON config
+```json
+{
+  "pressScale": {press},
+  "pressMs": {press_ms},
+  "morphMs": {morph_ms},
+  "fillDelayMs": {delay_ms},
+  "fillMs": {fill_ms},
+  "overshoot": {overshoot},
+  "staggerMs": {stagger_ms},
+  "easing": "{easing}",
+  "fillDirection": "{direction}",
+  "color": "{shade}"
+}
+```
+
+## Review checklist
+
+- [ ] Total run is under 800 ms, so a second click is never blocked for long
+- [ ] Purple is fully reached before the label changes to "Paid"
+- [ ] The button ignores clicks while running (no double submit)
+- [ ] White label on #7C3AED stays above 4.5:1 contrast mid-fill
+- [ ] Reduced motion setting gives a fade, not a skip
+- [ ] 60 fps on a mid-range phone, not only on the dev laptop
+
+!! Do not tie the order submit to the end of the animation. Fire the request on click and let the animation run alongside it, or a slow animation reads as a slow checkout.
+
+## Send it back
+
+export prompt
+export json
