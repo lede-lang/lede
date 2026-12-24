@@ -1,5 +1,9 @@
 # Changelog
 
+## <small>0.2.24 (2026-12-24)</small>
+
+* build(deps-dev): Bump the dev-tooling group across 1 directory with 4 updates (#62) ([0c4ef24](https://github.com/lede-lang/lede/commit/0c4ef24)), closes [#62](https://github.com/lede-lang/lede/issues/62)
+
 ## <small>0.2.23 (2026-12-24)</small>
 
 * refactor: write four statements without the void operator (#73) ([8b971a5](https://github.com/lede-lang/lede/commit/8b971a5)), closes [#73](https://github.com/lede-lang/lede/issues/73)
