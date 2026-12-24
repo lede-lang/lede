@@ -23,6 +23,8 @@ import type {
 import {
   browserUrl,
   dataSet,
+  isRtl,
+  LANG_TAG,
   FIELD_KINDS,
   factEntries,
   factName,
@@ -44,7 +46,7 @@ import {
   type ThemeTokens,
 } from '@lede-lang/core';
 import sanitizeHtml from 'sanitize-html';
-import { renderChart, sparkSvg } from './chart.ts';
+import { DASH_W, renderChart, sparkSvg } from './chart.ts';
 import { renderFlow } from './diagram.ts';
 import { renderSequence } from './sequence.ts';
 import { decisionHtml } from './decision.ts';
@@ -65,7 +67,7 @@ import {
 import { SCRIPT_SRC, shellScripts } from './shell.ts';
 import { prefixIds, renderTabs, tabPlaceholder } from './tabs.ts';
 import { css } from './theme.ts';
-import { esc, fmtCell, inline, maxOf, plain, slug, textWidth } from './util.ts';
+import { esc, fmtCell, freeId, inline, maxOf, plain, slug, textWidth } from './util.ts';
 
 export interface RenderOptions {
   /** Pass `html:` blocks through untouched. Default false: they are sanitized to a safe allowlist. */
@@ -108,8 +110,10 @@ export async function render(doc: LedeDocument, opts: RenderOptions = {}): Promi
   const shell = !!opts.shell && !opts.fragment && fields.length > 0 && exports.length > 0;
   const ctx = new Ctx(doc, { ...opts, shell }, fields);
   const mh = masthead(doc, ctx);
-  const { body, layout } = await renderMain(doc, ctx, mh);
+  const { body, layout, bar } = await renderMain(doc, ctx, mh);
   const title = mh.title;
+  // The header, when there is one, is the first child.
+  body.splice(mh.header ? 1 : 0, 0, bar);
   const main = mainElement(body, layout);
   if (opts.fragment) return main;
   const style = `<style>${styleOf(doc.meta, {
@@ -119,6 +123,7 @@ export async function render(doc: LedeDocument, opts: RenderOptions = {}): Promi
     decisions,
     code,
     shapes,
+    bar: bar !== '',
     theme: opts.theme,
   })}</style>`;
   const scripts = shell ? `${shellScripts(ctx.page, fields, exports, presets)}\n` : '';
@@ -137,9 +142,9 @@ export function pageHtml(
 ): string {
   if (opts.artifact) return `<title>${esc(title)}</title>\n${style}\n${main}\n${scripts}`;
   const desc = (doc.meta.description ? `\n<meta name="description" content="${esc(doc.meta.description)}">` : '') + headTags(doc, title);
-  const lang = /^[a-z]{2,3}(-[A-Za-z0-9]+)*$/.test(doc.meta.lang ?? '') ? doc.meta.lang : 'en';
+  const lang = pageLang(doc.meta);
   return `<!doctype html>
-<html lang="${lang}">
+<html lang="${lang}"${isRtl(lang) ? ' dir="rtl"' : ''}>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -203,16 +208,42 @@ export interface StyleFeatures {
   code?: boolean;
   /** It holds a `chart donut` or a kpi with a `spark=` field (D89), which add their rules. */
   shapes?: boolean;
+  /** It carries a contents bar (`contentsBar`), which adds its rules. */
+  bar?: boolean;
   /** An operator's brand theme (`RenderOptions.theme`): it replaces the page's `@accent`. */
   theme?: ThemeTokens | undefined;
 }
 
+/** The page's language: `@lang` when it is a language tag, else English. */
+const pageLang = (meta: Record<string, string>): string => (LANG_TAG.test(meta.lang ?? '') ? meta.lang : 'en');
+
 /** The page stylesheet for a document's meta and what the page draws. */
 export const styleOf = (
   meta: Record<string, string>,
-  { controls = false, editors = false, dash = false, decisions = false, code = false, shapes = false, theme }: StyleFeatures = {},
+  {
+    controls = false,
+    editors = false,
+    dash = false,
+    decisions = false,
+    code = false,
+    shapes = false,
+    bar = false,
+    theme,
+  }: StyleFeatures = {},
 ): string =>
-  css({ ...(theme ? { tokens: theme } : { accent: meta.accent }), theme: meta.theme, dash, controls, editors, decisions, code, shapes });
+  css({
+    ...(theme ? { tokens: theme } : { accent: meta.accent, palette: meta.palette }),
+    fonts: meta.fonts,
+    rtl: isRtl(pageLang(meta)),
+    theme: meta.theme,
+    dash,
+    controls,
+    editors,
+    decisions,
+    code,
+    shapes,
+    bar,
+  });
 
 /** A code block the renderer adds markup to: its language is highlighted, or its lines are numbered. Any other is drawn as plain text. */
 const marksCode = (b: CodeBlock): boolean => b.lines === true || highlights(b.lang);
@@ -260,6 +291,42 @@ export function pageParts(blocks: readonly Block[]): {
     else if (b.type === 'kpis') shapes ||= b.items.some((k) => k.spark !== undefined);
   });
   return { fields, presets, exports, decisions, code, shapes };
+}
+
+/** A top-level section the contents bar links to: a heading drawn as an `h2` that no card or grouped unit took. */
+export interface BarSection {
+  /** Its link in the bar, and the room the link takes. Made once: a page still being written draws the bar again at each section. */
+  link: string;
+  width: number;
+}
+
+/** The section `html` opens when it is the heading `b` drawn on its own, or null. The id is read off the markup, so the bar cannot name another. */
+export function sectionOf(b: Block, html: string): BarSection | null {
+  if (b.type !== 'heading') return null;
+  const m = /^<h2 id="([^"]+)"/.exec(html);
+  if (!m) return null;
+  const text = plain(b.text);
+  return { link: `<li><a href="#${m[1]}">${esc(text)}</a></li>`, width: textWidth(text, 14, { bold: true }) + 18 };
+}
+
+/** A sticky bar is one line at 561px, the narrowest page it sticks on, less the page's 32px of gutters. */
+const BAR_W = 529;
+/** The sections from which a page gets a bar unasked, and with `@toc on`; and the most a sticky one holds. */
+const BAR_AUTO = 4;
+const BAR_ASKED = 2;
+const BAR_STICKY_MAX = 10;
+
+/**
+ * The contents bar (D70): a link to each top-level section, after the masthead, on a page with four or more (`@toc on`: two or more;
+ * `@toc off`: none). It sticks to the top of a page wider than a phone while its links fit one line, and is a wrapped strip otherwise.
+ * The first link passes the bar by, for a reader on a keyboard.
+ */
+export function contentsBar(meta: Record<string, string>, sections: readonly BarSection[]): string {
+  if (meta.toc === 'off' || sections.length < (meta.toc === 'on' ? BAR_ASKED : BAR_AUTO)) return '';
+  const width = sections.reduce((w, s) => w + s.width, 0);
+  const sticky = sections.length <= BAR_STICKY_MAX && width <= BAR_W;
+  const items = sections.map((s) => s.link).join('');
+  return `<nav class="bar${sticky ? ' sticky' : ''}" aria-label="Contents"><a class="skip" href="#contents-end">Skip contents</a><ul>${items}</ul><span id="contents-end" tabindex="-1"></span></nav>`;
 }
 
 /** The class each layout adds to `<main>`. */
@@ -322,9 +389,13 @@ export function masthead(doc: LedeDocument, ctx: Ctx): Masthead {
 /**
  * The page body as top-level children, in order (the header first), and whether the page is set as prose or as a dashboard
  * (`layoutClass`, which also sets `ctx.layout`). Every block is drawn by `ctx`, in document order, so that ids are numbered in
- * document order.
+ * document order. The contents bar comes beside them: it goes after the header, and a page of tabs has none.
  */
-export async function renderMain(doc: LedeDocument, ctx: Ctx, mh: Masthead): Promise<{ body: string[]; layout: Layout; h1At: number }> {
+export async function renderMain(
+  doc: LedeDocument,
+  ctx: Ctx,
+  mh: Masthead,
+): Promise<{ body: string[]; layout: Layout; h1At: number; bar: string }> {
   const { rest, firstH1, sub, by } = mh;
   const body: string[] = [];
   if (mh.header) body.push(mh.header);
@@ -333,11 +404,15 @@ export async function renderMain(doc: LedeDocument, ctx: Ctx, mh: Masthead): Pro
   ctx.layout = layout;
   // Where the heading that carries the subtitle and byline is in `body` (they follow it as children of their own), or -1.
   let h1At = -1;
+  const sections: BarSection[] = [];
   for (const u of plan(rest, prose)) {
     if (u.kind === 'block') {
       const b = u.block;
       // oxlint-disable-next-line eslint/no-await-in-loop -- sequential on purpose: uid() numbers ids in document order
-      body.push(standfirst(b, rest[0], mh.header, prose) ?? (await ctx.block(b, true)));
+      const html = standfirst(b, rest[0], mh.header, prose) ?? (await ctx.block(b, true));
+      body.push(html);
+      const entry = sectionOf(b, html);
+      if (entry) sections.push(entry);
       if (b === firstH1) {
         h1At = body.length - 1;
         body.push(sub, by);
@@ -345,7 +420,7 @@ export async function renderMain(doc: LedeDocument, ctx: Ctx, mh: Masthead): Pro
       // oxlint-disable-next-line eslint/no-await-in-loop -- sequential on purpose: uid() numbers ids in document order
     } else body.push(await ctx.unit(u));
   }
-  return { body, layout, h1At };
+  return { body, layout, h1At, bar: contentsBar(doc.meta, sections) };
 }
 
 /** Parse and render in one call. */
@@ -442,11 +517,12 @@ function section(bs: Block[], i: number, probe?: Probe): Section | null {
 const REC = /^(recommendation|decision|verdict|conclusion)s?$/i;
 
 /** A short Recommendation / Decision / Verdict / Conclusion section: at most 4 blocks of text, 600 characters. */
-function recCard(s: Section): boolean {
+/** `min`: the fewest blocks, 0 for a section still being written (`mayGroup`). */
+function recCard(s: Section, min = 1): boolean {
   return (
     s.h.level >= 2 &&
     REC.test(plain(s.h.text).trim()) &&
-    s.body.length >= 1 &&
+    s.body.length >= min &&
     s.body.length <= 4 &&
     s.body.every((b) => b.type === 'paragraph' || b.type === 'list' || b.type === 'note') &&
     s.body.reduce((n, b) => n + textLen(b), 0) <= 600
@@ -541,22 +617,16 @@ export function mayGroup(bs: Block[], i: number, prose = false): boolean {
   const text = plain(s.h.text);
   const lvl = s.h.level;
   const body = s.body;
-  const textual = body.every((b) => b.type === 'paragraph' || b.type === 'list' || b.type === 'note');
-  const chars = body.reduce((n, b) => n + textLen(b), 0);
-  // recommendation: recCard
-  if (lvl >= 2 && REC.test(text.trim()) && body.length <= 4 && textual && chars <= 600 && (open || body.length >= 1)) return true;
+  const min = open ? 0 : 1;
+  if (recCard(s, min)) return true;
   // FAQ: a question heading over an answer that holds no heading
   if (/\?\s*$/.test(text) && !body.some((b) => b.type === 'heading') && (open || body.length > 0)) return true;
   // pros and cons: a pros heading over one bullet list
   if (lvl > 1 && PROS.test(text.trim()) && body.length <= 1 && body.every(bulletList) && (open || body.length === 1)) return true;
   // option cards: an h3 over short bullet lists
-  if (lvl === 3 && text.length <= 60 && body.every((b) => bulletList(b) || boldLabel(b)) && (open || body.some(bulletList))) {
-    const items = body.flatMap((b) => (b.type === 'list' ? b.items : []));
-    if (items.length <= 12 && items.every((it) => plain(it.text).length <= 160)) return true;
-  }
+  if (lvl === 3 && cardable(s, open)) return true;
   // set: a short section of text, outside essays
-  if (!prose && lvl > 1 && text.length <= 70 && body.length <= 3 && textual && chars <= 700 && (open || body.length >= 1)) return true;
-  return false;
+  return !prose && lvl > 1 && setable(s, min);
 }
 
 const textLen = (b: Block): number =>
@@ -567,19 +637,21 @@ const textLen = (b: Block): number =>
       : 0;
 const shape = (s: Section) => s.body.map((b) => (b.type === 'list' ? (b.ordered ? 'ol' : 'ul') : b.type)).join(',');
 
-function setable(s: Section): boolean {
+/** `min`: as `recCard`'s. */
+function setable(s: Section, min = 1): boolean {
   return (
     plain(s.h.text).length <= 70 &&
-    s.body.length >= 1 &&
+    s.body.length >= min &&
     s.body.length <= 3 &&
     s.body.every((b) => b.type === 'paragraph' || b.type === 'list' || b.type === 'note') &&
     s.body.reduce((n, b) => n + textLen(b), 0) <= 700
   );
 }
 
-function cardable(s: Section): boolean {
-  if (plain(s.h.text).length > 60 || s.body.length === 0) return false;
-  if (!s.body.every((b) => bulletList(b) || boldLabel(b)) || !s.body.some(bulletList)) return false;
+/** `open`: the section is still being written, so its list may be to come. */
+function cardable(s: Section, open = false): boolean {
+  if (plain(s.h.text).length > 60) return false;
+  if (!s.body.every((b) => bulletList(b) || boldLabel(b)) || !(open || s.body.some(bulletList))) return false;
   const items = s.body.flatMap((b) => (b.type === 'list' ? b.items : []));
   return items.length <= 12 && items.every((i) => plain(i.text).length <= 160);
 }
@@ -771,8 +843,7 @@ export class Ctx {
   }
 
   heading(b: HeadingBlock, cls = ''): string {
-    let id = this.idPrefix + slug(b.text);
-    while (this.idTaken(id)) id += '-x';
+    const id = freeId(this.idPrefix + slug(b.text), (x) => this.idTaken(x));
     this.idAt[this.taken] = id;
     this.idPos.set(id, this.taken++);
     const lvl = Math.min(4 + this.base, b.level + this.shift);
@@ -891,7 +962,7 @@ export class Ctx {
       case 'chart': {
         const d = this.dataFor(b);
         if (!d) return '';
-        return renderChart(b, d, this.uid('c'));
+        return renderChart(b, d, this.uid('c'), top && this.dash ? { width: DASH_W } : {});
       }
       case 'table': {
         const d = this.dataFor(b);
@@ -1330,12 +1401,14 @@ function timeline(b: TableBlock, rows: string[][], idx: number[], head0: string,
 function heatLevels(vals: (number | null)[]): (number | null)[] {
   const xs = vals.filter((v): v is number => v !== null).toSorted((a, c) => a - c);
   const n = xs.length;
+  /** Where each value starts and ends in the sorted list; equal values share the middle of their run. */
+  const runs = new Map<number, [number, number]>();
+  xs.forEach((v, i) => runs.set(v, [runs.get(v)?.[0] ?? i, i]));
   return vals.map((v) => {
     if (v === null) return null;
     if (n < 2) return 3;
-    const first = xs.indexOf(v);
-    const mean = first + (xs.lastIndexOf(v) - first) / 2;
-    return 1 + Math.round((mean / (n - 1)) * 4);
+    const [first, last] = runs.get(v)!;
+    return 1 + Math.round(((first + last) / 2 / (n - 1)) * 4);
   });
 }
 

@@ -1,4 +1,5 @@
 import type { DiagramBlock, DiagramEdge, DiagramGroup, DiagramNode, EdgeTone } from '@lede-lang/core';
+import { diagramExcess } from '@lede-lang/core';
 import { layout } from './elk.ts';
 import { edgeLabelW, esc, inline, maxOf, plain, snap4, textWidth, wrapTo } from './util.ts';
 
@@ -162,7 +163,6 @@ export interface Placed {
 // ---- decision diamonds (stream-b) ----------------------------------------------------------
 const LINE = 16; // decision label line height
 
-/** A node draws its icon only when it is a data: image, so a document object built by hand cannot make the page fetch one (D91). */
 /**
  * The line of a group that carries one (D92), as an inline style: the command line sets `line` from a pack file. Only a six-digit hex
  * color or `fg` and a short dash pattern are drawn, so a document object built by hand cannot put other CSS in the page.
@@ -174,6 +174,7 @@ function groupLine(g: DiagramGroup | undefined): string | null {
 }
 /** The side of a group's corner icon, in units, and the room it takes from the label beside it: 0 when the group has no icon to draw. */
 const groupIcon = (g: DiagramGroup | undefined, compact: boolean): number => (g?.icon?.startsWith('data:image/') ? (compact ? 16 : 24) : 0);
+/** A node draws its icon only when it is a data: image, so a document object built by hand cannot make the page fetch one (D91). */
 const hasIcon = (n: DiagramNode): boolean => !!n.icon?.startsWith('data:image/') && !isDecision(n);
 export const isDecision = (n: DiagramNode): boolean => n.kind === 'decision' || n.kind === 'choice';
 
@@ -583,6 +584,12 @@ function parentsOf(d: DiagramBlock): Map<string, string> {
   return parent;
 }
 
+/** Whether group `g` holds `id`, at any depth. */
+function within(parent: Map<string, string>, id: string, g: string): boolean {
+  for (let c = parent.get(id); c; c = parent.get(c)) if (c === g) return true;
+  return false;
+}
+
 async function layoutOnce(d: DiagramBlock, compact: boolean, prior?: Placed, tier = 0, ladder?: Ladder): Promise<Placed> {
   const groupIds = new Set(d.groups.map((g) => g.id));
   const parent = parentsOf(d);
@@ -832,10 +839,7 @@ function hugGroups(d: DiagramBlock, p: Placed): void {
   const groupIds = new Set(d.groups.map((g) => g.id));
   if (!p.groups.length || d.edges.some((e) => groupIds.has(e.from) || groupIds.has(e.to))) return;
   const parent = parentsOf(d);
-  const inside = (id: string, g: string): boolean => {
-    for (let c = parent.get(id); c; c = parent.get(c)) if (c === g) return true;
-    return false;
-  };
+  const inside = (id: string, g: string) => within(parent, id, g);
   const box = new Map<string, Box>();
   for (const n of p.nodes) box.set(n.node.id, n);
   for (const g of p.groups) box.set(g.id, g);
@@ -889,10 +893,7 @@ function hugGroups(d: DiagramBlock, p: Placed): void {
 function fitGroupLabels(d: DiagramBlock, p: Placed): void {
   if (!p.groups.length) return;
   const parent = parentsOf(d);
-  const under = (id: string, g: string): boolean => {
-    for (let c = parent.get(id); c; c = parent.get(c)) if (c === g) return true;
-    return false;
-  };
+  const under = (id: string, g: string) => within(parent, id, g);
   const idOf = (b: Placed['nodes'][number] | Placed['groups'][number]) => ('node' in b ? b.node.id : b.id);
   const all = [...p.nodes, ...p.groups];
   const byId = new Map(p.groups.map((g) => [g.id, g]));
@@ -1356,6 +1357,8 @@ function cachedLayoutsOf(d: DiagramBlock, dash: boolean): Promise<Layouts> {
  * diagram as a numbered list (`ol.seqlist.flowlist`) instead of an unreadable or sideways-scrolling drawing.
  */
 export async function renderFlow(d: DiagramBlock, uid: string, cached = false, dash = false): Promise<string> {
+  // Too much to lay out (the parser says so, E `diagram-size`): the list, so a page built anyway still holds every edge.
+  if (diagramExcess(d)) return figure(d, flowList(d), 736, 240);
   const { desk, phone, lr } = await (cached ? cachedLayoutsOf(d, dash) : layoutsFor(d, dash));
   const h = drawPlaced(desk.d, desk.p, uid, false);
   // `data-dir` names the direction only when the renderer chose it: a diagram left to right that was not written so.
@@ -1594,5 +1597,12 @@ function describeFlow(d: DiagramBlock): string {
     const words = edgeWords(e);
     return `${name(e.from)} ${e.both ? '↔' : '→'} ${name(e.to)}${words ? ` (${words})` : ''}`;
   });
-  return [`${d.nodes.length} nodes.`, groups.join('. '), edges.join('; ')].filter(Boolean).join(' ');
+  // What the drawing says in a node besides its name, and the nodes no edge names.
+  const joined = new Set(d.edges.flatMap((e) => [e.from, e.to]));
+  const nodes = d.nodes.flatMap((n) => {
+    const more = [n.kind, n.sub].filter(Boolean).join(', ');
+    return more ? [`${n.label} (${more})`] : joined.has(n.id) ? [] : [n.label];
+  });
+  const parts = [`${d.nodes.length} nodes${nodes.length ? `: ${nodes.join('; ')}` : ''}`, ...groups, edges.join('; ')];
+  return parts.filter(Boolean).join('. ');
 }

@@ -14,7 +14,7 @@ import {
 } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { dirname, resolve, basename, join } from 'node:path';
-import { text as readAll } from 'node:stream/consumers';
+import { buffer as readAll } from 'node:stream/consumers';
 import {
   parse,
   fix,
@@ -29,6 +29,7 @@ import {
   tabsOf,
   ThemeFileError,
   THEME_MAX_BYTES,
+  nearest,
   type Diagnostic,
   type ExternalFinding,
   type ExternalOptions,
@@ -36,7 +37,8 @@ import {
   type TabPart,
   type ThemeTokens,
 } from '@lede-lang/core';
-import { confine, unreadable } from './confine.ts';
+import { fileLoader, readConfined, Unreachable } from './confine.ts';
+import { EncodingError, decode } from './text.ts';
 import { attachIcons, loadPack, PackFileError, type Pack } from './icons.ts';
 import { DEFAULT_IMAGE_MAX, inlineImages } from './images.ts';
 
@@ -123,26 +125,7 @@ const nameOf = (file: string): string => (file === '-' ? '<stdin>' : file);
 /** The folder a document's local files (data and images) are read from, and confined to. Data files of a document on stdin load from where the command was run. */
 const baseOf = (file: string): string => (file === '-' ? process.cwd() : dirname(resolve(file)));
 
-/** The text of `p`, confined to `base` (symlinks resolved on both sides) and at most 5 MB, with the path it was read from. */
-function readConfined(base: string, p: string): { full: string; text: string } {
-  const full = confine(base, p);
-  try {
-    if (statSync(full).size > 5 * 1024 * 1024) throw new Error(`${p} is larger than 5 MB`);
-    return { full, text: readFileSync(full, 'utf8') };
-  } catch (e) {
-    throw (e as NodeJS.ErrnoException).code === undefined ? e : unreadable(p, e as NodeJS.ErrnoException);
-  }
-}
-
-function parseOptions(file: string) {
-  const base = baseOf(file);
-  return {
-    loadFile: (p: string) => {
-      if (/^[a-z]+:/i.test(p)) throw new Error('only local files can be loaded');
-      return readConfined(base, p).text;
-    },
-  };
-}
+const parseOptions = (file: string) => ({ loadFile: fileLoader(baseOf(file)) });
 
 /** The `--theme` option: the tokens file the operator named, and whether a colour that would be moved is an error. */
 interface ThemeFlag {
@@ -180,12 +163,13 @@ function loadTheme(flag: ThemeFlag): LoadedTheme {
       const buf = Buffer.alloc(THEME_MAX_BYTES + 1);
       const n = readSync(fd, buf, 0, buf.length, 0);
       if (n > THEME_MAX_BYTES) return fail(`larger than ${THEME_MAX_BYTES / 1024} KiB`);
-      src = buf.toString('utf8', 0, n);
+      src = decode(buf.subarray(0, n));
     } finally {
       closeSync(fd);
     }
   } catch (e) {
     if (e instanceof ThemeFileError) throw e;
+    if (e instanceof EncodingError) return fail(e.message);
     return fail(`cannot be read (${(e as NodeJS.ErrnoException).code ?? 'error'})`);
   }
   try {
@@ -238,7 +222,7 @@ interface Loaded {
 interface LoadedPage extends Loaded {
   tabs: TabPart[];
   parts: Loaded[];
-  /** The absolute path of every part read, for `watch`. */
+  /** The absolute path of every part, for `watch`: the real path of one that was read, the path as written of one that could not be. */
   partFiles: string[];
 }
 
@@ -252,20 +236,40 @@ const sha256 = (text: string): string => createHash('sha256').update(text).diges
  * the document's `@accent` is ignored, with W `theme-override`.
  */
 async function load(file: string, opts: LoadOptions = {}): Promise<LoadedPage> {
-  const src = file === '-' ? await readAll(process.stdin) : readFileSync(file, 'utf8');
+  const bytes = file === '-' ? await readAll(process.stdin) : readFileSync(file);
+  let src: string;
+  try {
+    src = decode(bytes);
+  } catch (e) {
+    if (!(e instanceof EncodingError)) throw e;
+    // Nothing of the file is read or echoed: what it holds is not the text its writer sees.
+    const unread = loadText(file, nameOf(file), '', opts);
+    unread.doc.diagnostics.push({ severity: 'error', code: 'encoding', message: e.message, line: 1, col: 1, detail: { kind: e.kind } });
+    return { ...unread, tabs: [], parts: [], partFiles: [] };
+  }
   const page = loadText(file, nameOf(file), src, opts);
   const parts: Loaded[] = [];
   const partFiles: string[] = [];
   const base = baseOf(file);
+  const readPart = (path: string) => {
+    try {
+      const read = readConfined(base, path);
+      partFiles.push(read.full);
+      return read;
+    } catch (e) {
+      // A part that is missing or too large now may be mended (a save that renames over it): `watch` waits for it by name.
+      if (!(e instanceof Unreachable && e.reason === 'outside')) partFiles.push(resolve(base, path));
+      throw e;
+    }
+  };
   const tabs =
     opts.tabs !== false && tabsOf(page.doc).length
       ? resolveTabs(page.doc, {
           read: (tab) => {
             // A part is read as a `data` file is: confined to the manifest's tree, symlinks resolved on both sides.
-            const { full, text } = readConfined(base, tab.path);
+            const { full, text } = readPart(tab.path);
             const part = loadText(full, file === '-' ? tab.path : join(dirname(file), tab.path), text, opts);
             parts.push(part);
-            partFiles.push(full);
             return part;
           },
           sha256,
@@ -361,7 +365,7 @@ function summary(errors: number, warnings: number): string {
 /** What `watch` remembers between rebuilds: whether the last one said `--shell` had no effect, so the next says it only when that starts to hold. */
 interface Watching {
   shellIdle: boolean;
-  /** The parts the last build read (absolute paths): a change to one rebuilds the page too. */
+  /** The parts the last build read or could not read (absolute paths): a change to one rebuilds the page too. */
   files: string[];
 }
 
@@ -387,6 +391,11 @@ async function build(file: string, out: string | null, flags: Set<string>, input
   const docs = [page, ...page.parts];
   for (const d of docs) report(d.name, d.src, d.doc.diagnostics);
   const errors = docs.reduce((n, d) => n + tally(d.doc.diagnostics).errors, 0) + (brand ? tally(brand.diagnostics).errors : 0);
+  if (doc.diagnostics.some((d) => d.code === 'encoding')) {
+    // --force draws a page that has faults; here there is no page, and `watch` would put an empty one over the last good one.
+    process.stderr.write(`${name}: not written, since the file could not be read as text\n`);
+    return false;
+  }
   if (errors && !flags.has('--force')) {
     process.stderr.write(`${name}: ${errors} error(s); not written (use --force to render anyway)\n`);
     return false;
@@ -488,8 +497,12 @@ async function watchFile(file: string, target: string, flags: Set<string>, input
   const stamp = (): string =>
     sources()
       .map((f) => {
-        const s = statSync(f, { throwIfNoEntry: false });
-        return s ? `${s.mtimeMs}:${s.size}` : '';
+        try {
+          const s = statSync(f);
+          return `${s.mtimeMs}:${s.size}`;
+        } catch {
+          return ''; // gone, or a part in a folder that may not be entered
+        }
       })
       .join('|');
   let seen = stamp();
@@ -501,10 +514,12 @@ async function watchFile(file: string, target: string, flags: Set<string>, input
     names.clear();
     for (const f of [real, ...watching.files]) {
       const dir = dirname(f);
+      // A missing part's folder may be missing too; there is nothing to watch until a save of the manifest looks again.
+      if (!existsSync(dir)) continue;
       if (!names.has(dir)) names.set(dir, new Set());
       names.get(dir)!.add(key(basename(f)));
       if (watchers.has(dir)) continue;
-      const w = fsWatch(dir, (_event, changed) => {
+      const onChange = (_event: string, changed: string | null): void => {
         if (changed !== null) {
           if (!names.get(dir)?.has(key(changed))) return;
         } else {
@@ -514,7 +529,14 @@ async function watchFile(file: string, target: string, flags: Set<string>, input
         }
         if (timer) clearTimeout(timer);
         timer = setTimeout(() => void cycle().then(follow), 60);
-      });
+      };
+      let w: FSWatcher;
+      try {
+        w = fsWatch(dir, onChange);
+      } catch (e) {
+        if (f === real) throw e;
+        continue; // a part's folder that may not be entered: its build error is already reported
+      }
       w.on('error', (e) => {
         process.stderr.write(failure(e));
         fail(70);
@@ -534,6 +556,16 @@ async function watchFile(file: string, target: string, flags: Set<string>, input
   follow();
   process.stderr.write(`watching ${file} → ${target}\n`);
   return await done;
+}
+
+/** The text of `file` for `--fix`, or null when it is not UTF-8: there is nothing to repair, and `load` reports why. */
+function textOf(file: string): string | null {
+  try {
+    return decode(readFileSync(file));
+  } catch (e) {
+    if (e instanceof EncodingError) return null;
+    throw e;
+  }
 }
 
 /**
@@ -561,8 +593,8 @@ async function check(files: string[], flags: Set<string>, inputs: Inputs, allow:
   for (const f of files) {
     const dry = flags.has('--dry-run');
     // Under --fix a file is rewritten in place; stdin was refused before we got here, so `f` is a real path.
-    if (flags.has('--fix') || dry) {
-      const before = readFileSync(f, 'utf8');
+    const before = flags.has('--fix') || dry ? textOf(f) : null;
+    if (before !== null) {
       const r = fix(before, parseOptions(f));
       const verb = dry ? 'would fix' : 'fixed';
       const found = external ? scanExternal(before, external) : [];
@@ -666,23 +698,18 @@ interface UsageError {
   usage: string | null;
 }
 
-/** Edit distance (insert, delete, replace), for the "did you mean" in an unknown option. */
-function distance(a: string, b: string): number {
-  let prev = Array.from({ length: b.length + 1 }, (_, j) => j);
-  for (let i = 1; i <= a.length; i++) {
-    const row = [i];
-    for (let j = 1; j <= b.length; j++) row[j] = Math.min(prev[j] + 1, row[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
-    prev = row;
-  }
-  return prev[b.length];
+function unknownOption(arg: string): string {
+  const near = nearest(KNOWN_OPTIONS, arg);
+  return `unknown option ${arg}${near ? `; did you mean ${near}?` : ''}`;
 }
 
-function unknownOption(arg: string): string {
-  // A one-letter option such as -x is within two edits of -o and -h, which would be a guess about nothing.
-  const near = arg.length > 2 ? KNOWN_OPTIONS.map((f) => ({ f, d: distance(arg, f) })).filter((c) => c.d <= 2) : [];
-  near.sort((a, b) => a.d - b.d);
-  return `unknown option ${arg}${near.length ? `; did you mean ${near[0].f}?` : ''}`;
-}
+/** The options that name one file or folder, and what the usage error calls it. */
+const PATH_OPTIONS = new Map([
+  ['-o', 'a file name'],
+  ['--theme', 'a tokens file'],
+  ['--icons', 'a folder'],
+  ['--pack', 'a pack file'],
+]);
 
 /** Split the command line into the command, its files, `-o`, `--allow=` and its flags, or say what is wrong with it. */
 function parseArgs(argv: string[]): Args | UsageError {
@@ -696,11 +723,8 @@ function parseArgs(argv: string[]): Args | UsageError {
   const flags = new Set<string>();
   const files: string[] = [];
   const allow: string[] = [];
-  let out: string | null = null;
+  const paths = new Map<string, string>();
   let imageMax: number | null = null;
-  let theme: string | null = null;
-  let icons: string | null = null;
-  let pack: string | null = null;
   let options = true; // until `--`, after which every word is a FILE
   for (let i = 0; i < rest.length; i++) {
     const a = rest[i];
@@ -714,22 +738,11 @@ function parseArgs(argv: string[]): Args | UsageError {
       // For -o and --theme a spaced value that is itself an option is a forgotten value, not a file called --force;
       // -o=--force says it on purpose.
       const file = !!value && !(spaced && value.startsWith('-'));
-      if (name === '-o') {
-        if (!file) return { usage: '-o needs a file name' };
-        if (out !== null) return { usage: '-o given more than once' };
-        out = value;
-      } else if (name === '--theme') {
-        if (!file) return { usage: '--theme needs a tokens file' };
-        if (theme !== null) return { usage: '--theme given more than once' };
-        theme = value;
-      } else if (name === '--icons') {
-        if (!file) return { usage: '--icons needs a folder' };
-        if (icons !== null) return { usage: '--icons given more than once' };
-        icons = value;
-      } else if (name === '--pack') {
-        if (!file) return { usage: '--pack needs a pack file' };
-        if (pack !== null) return { usage: '--pack given more than once' };
-        pack = value;
+      const what = PATH_OPTIONS.get(name);
+      if (what !== undefined) {
+        if (!file) return { usage: `${name} needs ${what}` };
+        if (paths.has(name)) return { usage: `${name} given more than once` };
+        paths.set(name, value);
       } else if (name === '--image-max') {
         const bytes = parseSize(value ?? '');
         if (bytes === null) return { usage: '--image-max needs a size such as 300k or 2m' };
@@ -748,7 +761,7 @@ function parseArgs(argv: string[]): Args | UsageError {
     else files.push(a);
   }
   if (!files.length) return { usage: 'no file given' };
-  if (flags.has('--theme-strict') && theme === null && cmd !== 'ast') return { usage: '--theme-strict needs --theme FILE' };
+  if (flags.has('--theme-strict') && !paths.has('--theme') && cmd !== 'ast') return { usage: '--theme-strict needs --theme FILE' };
   const stdin = files.filter((f) => f === '-').length;
   if (stdin > 1) return { usage: '- (stdin) can be given only once' };
   if (stdin && cmd === 'watch') return { usage: 'watch needs a file, not - (stdin)' };
@@ -756,7 +769,18 @@ function parseArgs(argv: string[]): Args | UsageError {
     return { usage: '--fix and --dry-run rewrite the file, and a document read from - (stdin) has none' };
   // Silence would read as a clean page: a list of names that nothing checks is a mistake, not an ignored flag.
   if (cmd === 'check' && allow.length && !flags.has('--external')) return { usage: '--allow only means something with --external' };
-  return { cmd: cmd as Command, files, out, imageMax, theme, icons, pack, flags, allow };
+  const path = (name: string): string | null => paths.get(name) ?? null;
+  return {
+    cmd: cmd as Command,
+    files,
+    out: path('-o'),
+    imageMax,
+    theme: path('--theme'),
+    icons: path('--icons'),
+    pack: path('--pack'),
+    flags,
+    allow,
+  };
 }
 
 /** True when both paths are one existing file, whatever the names: a symlink or a hard link to it counts, and a path not yet written does not. */
@@ -862,8 +886,20 @@ async function main(argv: string[]): Promise<number> {
   return 2;
 }
 
+/** The oldest Node this runs on, as `engines` in package.json says. Below it the renderer's dependencies fail to load, with a stack trace. */
+const NODE_MIN = [22, 12] as const;
+const [nodeMajor, nodeMinor] = process.versions.node.split('.').map(Number);
+const nodeTooOld = nodeMajor < NODE_MIN[0] || (nodeMajor === NODE_MIN[0] && nodeMinor < NODE_MIN[1]);
+
+// `lede build page.lede | head`: the reader has what it wanted and closed the pipe, which is not a failure to report.
+process.stdout.on('error', (e: NodeJS.ErrnoException) => {
+  if (e.code !== 'EPIPE') throw e;
+  process.exit();
+});
+
 // exitCode, not exit(): exit() ends the process before a piped stdout drains, and macOS pipes hold only 64 KiB.
 try {
+  if (nodeTooOld) throw new Error(`Node ${NODE_MIN.join('.')} or later is needed; this is Node ${process.versions.node}`);
   process.exitCode = await main(process.argv.slice(2));
 } catch (e) {
   process.stderr.write(failure(e));

@@ -1,5 +1,5 @@
 import type { DiagramBlock, DiagramFrame } from '@lede-lang/core';
-import { esc, maxOf, plain, sansLabelW, snap4, textWidth } from './util.ts';
+import { breakable, esc, maxOf, plain, sansLabelW, snap4, textWidth } from './util.ts';
 import { arrowRef, edgeWords, figure, kindClass, listLabel, markers, nodeSvg, svgOpen, toneClass } from './diagram.ts';
 
 const ELABEL = 12; // message labels, desktop (up from 10)
@@ -34,12 +34,12 @@ function wrap(text: string, max: number, w: (s: string) => number, maxLines: num
   const push = (s: string) => {
     lines.push(s);
   };
-  const words = text.split(/\s+/).filter(Boolean);
+  const words = breakable(text);
   for (let wi = 0; wi < words.length; wi++) {
-    let word = words[wi];
+    let word = words[wi].text;
     // Past the last line everything left is cut with one ellipsis below, so it is not measured word by word.
     if (lines.length > maxLines) {
-      cur = [cur, ...words.slice(wi)].filter(Boolean).join(' ');
+      for (const more of words.slice(wi)) cur = cur ? `${cur}${more.gap}${more.text}` : more.text;
       break;
     }
     if (breakLong) {
@@ -56,7 +56,7 @@ function wrap(text: string, max: number, w: (s: string) => number, maxLines: num
         word = word.slice(k);
       }
     }
-    const next = cur ? `${cur} ${word}` : word;
+    const next = cur ? `${cur}${words[wi].gap}${word}` : word;
     if (cur && w(next) > max) {
       push(cur);
       cur = word;
@@ -206,7 +206,7 @@ function drawSeq(d: DiagramBlock, uid: string, phone: boolean): { svg: string; W
     xs = parts.map((_, i) => L * (i + 0.5));
     boxes = parts.map((p) => {
       const lines = wrap(p.label, bw - 14, (s) => textWidth(s, 13, { bold: true }) * SAFE, 3, true);
-      const sub = p.sub ? wrap(p.sub, bw - 14, (s) => s.length * 0.62 * 12, 2, true) : [];
+      const sub = p.sub ? wrap(p.sub, bw - 14, (s) => textWidth(s, 12, { mono: true }), 2, true) : [];
       return { w: bw, h: 10 + (p.kind ? 22 : 0) + lines.length * 16 + sub.length * 15, lines, sub };
     });
   } else {
@@ -505,13 +505,16 @@ function phoneBox(
 
 function describeSeq(d: DiagramBlock): string {
   const name = (id: string) => d.nodes.find((n) => n.id === id)?.label ?? id;
-  return (
-    `Sequence between ${d.nodes.map((n) => n.label).join(', ')}. ` +
-    d.edges
-      .map((e, i) => {
-        const words = edgeWords(e);
-        return `${i + 1}. ${name(e.from)} to ${name(e.to)}${words ? `: ${words}` : ''}${e.style === 'dashed' ? ' (reply)' : ''}`;
-      })
-      .join('; ')
-  );
+  const said = d.edges.map((e, i) => {
+    const words = edgeWords(e);
+    return `${i + 1}. ${name(e.from)} to ${name(e.to)}${words ? `: ${words}` : ''}${e.style === 'dashed' ? ' (reply)' : ''}`;
+  });
+  // The conditions some messages hang on, and the notes: both are drawn, so both are said.
+  const frames = (d.frames ?? []).map((f) => {
+    const to = f.to ?? d.edges.length;
+    const which = f.branches.map((b, i) => `${i === 0 ? f.kind : 'else'}${b.label.trim() ? ` ${b.label.trim()}` : ''}`).join(', ');
+    return `Messages ${f.from + 1} to ${to}: ${which}`;
+  });
+  const notes = (d.notes ?? []).map((n) => `Note over ${n.over.map(name).join(', ')}: ${n.text}`);
+  return [`Sequence between ${d.nodes.map((n) => n.label).join(', ')}`, said.join('; '), ...frames, ...notes].filter(Boolean).join('. ');
 }

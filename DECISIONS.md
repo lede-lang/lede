@@ -1439,3 +1439,56 @@ declared a node named `legend` and warned W `diagram-option` for each option, so
 
 Process: the model reference is untouched (D55's cap and published numbers stand); the AWS skill's own Lede reference teaches the
 options. No benchmark round ran (no API key in the session); one is owed before the options enter the model reference.
+
+## D94. What a production compiler owes: limits, no silent settings, pages in any script, and the page chrome of D70, D71 and D74
+A working-backwards review graded fifty features a reader of a launch announcement would assume. Most of what failed had one shape:
+`lede check` said `ok` and the page was wrong. A Latin-1 file built into a page of replacement characters; `@palette mauve`, `smooth=yes` and `@fonts` did
+nothing and said nothing; a dense tangle of boxes ran for minutes. The rule taken from it: **a line the compiler cannot honour is reported, and an
+input it cannot finish is refused.**
+
+Refused (errors): a file that is not UTF-8 (`encoding`), a source over 5 MiB (`source-size`), a flow diagram over 200 nodes or over
+`n + floor(4000 / (n + 20))` edges (`diagram-size`). The edge limit is a curve fitted to elkjs timings: a tree always passes, a dense graph stops
+where layout begins to take many seconds, and one that dense cannot be read. `--force` draws such a diagram as the list of its edges.
+
+Reported (warnings): `meta-value` for a word a key does not take, unknown options on `chart`, `table`, `grid` and `diagram`, and
+`markdown-table`, which anyone used to Markdown types and which came out as a paragraph of pipes. These are warnings, not errors, so no page that built stops building.
+
+Built as decided, with amendments:
+- D70 (contents bar, ids). The bar has no title link and no `@header` key: one key, `@toc`, was enough. Its skip link is inside the bar, so a page without a bar has none; such a
+  page has nothing to skip. Smooth scrolling is left out. Ids keep the letters of every script (NFC), since a page in Japanese had every
+  heading at `#section`. Links to a duplicate heading's old `-x` id break once, as D70 foresaw. An `id` inside an `=html` fence that equals a compiler id is
+  still kept, against D70's text: that part is not built.
+- D71 (accessibility). `docs/accessibility.md` states the target, how it is held and what falls short. `#main` skip links are not added, as above.
+- D74 (faces and palettes), with six pages under `examples/identity/` for the accessibility gate. The skill does not teach the keys until a published compiler has them.
+
+New here:
+- **Right to left.** `@lang` alone decides it; there is no direction key to get wrong. Charts, diagrams and code keep left-to-right order.
+- **Chinese, Japanese and Korean** labels are measured at one em a character and break between characters.
+- **Line charts** dash the second and later lines, because colour was the only thing that told them apart. This changes every multi-line
+  chart. Bars and slices keep solid fills: their legend and data table carry the names, and a hatch on every bar would cost everyone legibility.
+- **Dashboard charts** are drawn 820 units wide, so their text is not blown up to 1.5 times the page's.
+- **Contrast of an `@accent`** is checked against the palette in force.
+- **Print** opens folded sections, fits a wide table to the page and keeps colours. A chart's data table stays out of print, as before.
+
+Rejected: decoding other encodings (a guess that is wrong in silence); a flag to raise the limits (a service would have to know to refuse it);
+a time limit on layout in place of a size limit (the same page would build on one machine and not on another); errors for unknown options (pages that build today would stop).
+
+Collisions: no tracked page has a value or option that now warns, apart from the cases that test it. Every page's `<style>` changes, so
+the render-hash fixture is regenerated once.
+
+Process: no word is added and the model reference is untouched (D55). No benchmark round ran.
+
+## D95. A pinned axis cuts what runs past it, and a small number is never printed as zero
+Found in a scan of the whole renderer. With `max=50` over a value of 300, `chart line` and `chart area` drew the line to where 300
+would be, over the text above the chart, because the drawing's `overflow` is visible. Bars were already cut at the pinned end. Now:
+
+- A line or area that runs past `min=` or `max=` is clipped at the plot's edge (with 5 units of room for a dot on the edge), its end
+  label stays inside the plot, and no tick or gridline is drawn past a pinned end. A bar, dot or threshold of `chart range` that lies
+  wholly past it is left out, where it was drawn on the edge as if it had that value.
+- A `target=` past a pinned end moves that end out to the target. §4.12 always said the axis range includes it.
+- A value that rounds to nothing in the axis's format is written out: 3,000 beside 5,000,000 is `3,000`, not `0M` (and -3,000 dollars
+  was `-$M`). A value under 0.005 keeps two significant digits, ticks get the decimals their step needs, and a chart whose
+  values are all under 0.1 writes them with three significant digits in its table and description.
+
+Rejected: ignoring a pin the data runs past (cutting off an outlier is a reason to write one), and drawing the points flat on the edge
+(it would show values the data does not have). §4.12's rule for when an axis starts at zero was stale and now says what is drawn.

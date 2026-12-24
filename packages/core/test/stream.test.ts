@@ -807,3 +807,21 @@ test('a group line that replaces a node and then fails on a bad member still sen
   const ev = new LedeStream().events(['diagram d', 'd: g -> x', 'para', 'd: group g "G" y, b@d', ''].join('\n'));
   assert.equal(names(ev).filter((n) => n === 'update:diagram').length, 2, names(ev).join(' '));
 });
+
+test('a long line in small chunks costs time in step with its length', () => {
+  const s = new LedeStream();
+  const start = performance.now();
+  for (let i = 0; i < 200_000; i++) assert.equal(s.write('abc def ').length, 0);
+  // Searching the whole pending line for every chunk took minutes at this size.
+  assert.ok(performance.now() - start < 5000);
+  assert.partialDeepStrictEqual(s.end().blocks, [{ type: 'paragraph', text: 'abc def '.repeat(200_000).trim() }]);
+});
+
+test('line breaks anywhere in a chunk give the same lines', () => {
+  const src = 'one\n\ntwo\nthree\n\n\nfour';
+  for (let n = 1; n <= src.length; n++) {
+    const s = new LedeStream();
+    for (let i = 0; i < src.length; i += n) s.write(src.slice(i, i + n));
+    assert.deepEqual(s.end(), parse(src), `chunks of ${n}`);
+  }
+});

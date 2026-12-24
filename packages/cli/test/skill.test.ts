@@ -453,7 +453,7 @@ test('a well-formed file passes every file check', () => {
 
 test('fenceProblems: a Lede fence with an error, an unknown meta key or an unclosed fence, and a text fence with a keyword line', () => {
   assert.match(fenceProblems('```lede\nchart line nope\n```\n').join('\n'), /error \[/);
-  assert.match(fenceProblems('```\n@toc off\n```\n').join('\n'), /unknown-meta/);
+  assert.match(fenceProblems('```\n@sidebar off\n```\n').join('\n'), /unknown-meta/);
   assert.match(fenceProblems('```lede\n# Hi\n').join('\n'), /never closes/);
   assert.match(fenceProblems('```text\nkpi 1 | x\n```\n').join('\n'), /holds the keyword line "kpi 1 \| x"/);
   assert.match(fenceProblems('```text\nat 3 nit | x\n```\n').join('\n'), /keyword line/);
@@ -468,9 +468,9 @@ test('proseProblems: renderer internals, an unknown meta key or flag, and a "<" 
   assert.match(p('The class="note" box.'), /class=/);
   assert.match(p('--bad: red'), /starting with "--"/);
   assert.match(p('Pass `--shell` to build.'), /--shell is not a flag/);
-  assert.match(p('Set `@toc` to off.'), /`@toc` is not in META_KEYS/);
+  assert.match(p('Set `@sidebar` to off.'), /`@sidebar` is not in META_KEYS/);
   assert.equal(p('`@width wide` and `@key value` are not names of one key.'), '', 'only `@word` alone is checked');
-  assert.match(proseProblems('# Lede reference: x\nScope.\n<!-- teaches: @toc -->\n', flags).join('\n'), /teaches @toc/);
+  assert.match(proseProblems('# Lede reference: x\nScope.\n<!-- teaches: @sidebar -->\n', flags).join('\n'), /teaches @sidebar/);
   assert.match(
     proseProblems('# Lede reference: x\n<!-- a comment -->\nScope.\n<!-- teaches: @accent -->\n', flags).join('\n'),
     /"<" outside a fence/,

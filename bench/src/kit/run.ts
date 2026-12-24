@@ -220,11 +220,7 @@ export async function runKit(
     if (kind !== 'anthropic' && kind !== 'openai-compatible')
       throw new UsageError(`--provider must be anthropic or openai-compatible, got "${String(kind)}"`);
     const baseUrl = v['base-url'] ?? DEFAULT_BASE[kind];
-    try {
-      void new URL(baseUrl).host;
-    } catch {
-      throw new UsageError(`--base-url is not a URL: "${baseUrl}"`);
-    }
+    if (!URL.canParse(baseUrl)) throw new UsageError(`--base-url is not a URL: "${baseUrl}"`);
     const arms = parseArms(v.arms ?? 'B,C');
     const ids = parseTaskSpec(v.tasks ?? 'retired');
     const tasksDir = join(BENCH, 'tasks');

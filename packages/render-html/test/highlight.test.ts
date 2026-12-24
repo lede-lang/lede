@@ -159,8 +159,12 @@ function codeTexts(html: string): string[] {
           out.push('');
         }
       },
-      ontext: (t) => void (open && (out[out.length - 1] += t)),
-      onclosetag: (name) => void (name === 'pre' && (open = false)),
+      ontext: (t) => {
+        if (open) out[out.length - 1] += t;
+      },
+      onclosetag: (name) => {
+        if (name === 'pre') open = false;
+      },
     },
     { decodeEntities: true },
   );
@@ -170,7 +174,9 @@ function codeTexts(html: string): string[] {
 }
 const codeBlocks = (blocks: Parameters<typeof walkBlocks>[0]): CodeBlock[] => {
   const out: CodeBlock[] = [];
-  walkBlocks(blocks, (b) => void (b.type === 'code' && out.push(b)));
+  walkBlocks(blocks, (b) => {
+    if (b.type === 'code') out.push(b);
+  });
   return out;
 };
 

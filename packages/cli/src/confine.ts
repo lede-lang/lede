@@ -1,6 +1,8 @@
 // The one place that decides whether a path a document names may be read: `data x < file.csv` and local images both come here.
-import { realpathSync } from 'node:fs';
+import { readFileSync, realpathSync, statSync } from 'node:fs';
 import { dirname, resolve, sep } from 'node:path';
+import { SOURCE_MAX } from '@lede-lang/core';
+import { EncodingError, decode } from './text.ts';
 
 /** A path that cannot be used: it is `outside` the document's directory tree, or `missing` (not there, or not readable). */
 export class Unreachable extends Error {
@@ -50,3 +52,23 @@ export function confine(base: string, p: string, realBase: string = realpathSync
   if (typeof full !== 'string') throw unreadable(p, full);
   return full;
 }
+
+/** The text of `p`, confined to `base` (see `confine`) and at most 5 MB, with the path it was read from. */
+export function readConfined(base: string, p: string, realBase?: string): { full: string; text: string } {
+  const full = confine(base, p, realBase);
+  try {
+    if (statSync(full).size > SOURCE_MAX) throw new Error(`${p} is larger than ${SOURCE_MAX / 1024 / 1024} MB`);
+    return { full, text: decode(readFileSync(full)) };
+  } catch (e) {
+    if (e instanceof EncodingError) throw new Error(`${p}: ${e.message}`, { cause: e });
+    throw (e as NodeJS.ErrnoException).code === undefined ? e : unreadable(p, e as NodeJS.ErrnoException);
+  }
+}
+
+/** The `loadFile` of a parser whose `data x < file.csv` lines read from `base`'s tree. */
+export const fileLoader =
+  (base: string, realBase?: string) =>
+  (p: string): string => {
+    if (/^[a-z]+:/i.test(p)) throw new Error('only local files can be loaded');
+    return readConfined(base, p, realBase).text;
+  };

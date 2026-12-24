@@ -21,7 +21,6 @@ export type Answer = string | null;
  */
 export type Value = Answer | number | string[];
 
-/** The Markdown placeholders (NOT_CHOSEN is core's, since the parser refuses an option spelled like it); an `ask` value spelled like one is fenced. */
 /** An empty bucket's line, and the spelling of a lone item text that would otherwise read as empty. */
 const NONE = '(none)';
 

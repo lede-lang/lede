@@ -1,0 +1,41 @@
+{
+  "meta": {
+    "palette": "slate",
+    "fonts": "modern",
+    "toc": "on",
+    "width": "wide",
+    "lang": "ar"
+  },
+  "blocks": [
+    {
+      "type": "heading",
+      "level": 1,
+      "text": "صفحة",
+      "line": 6
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "القسم الأول",
+      "line": 8
+    },
+    {
+      "type": "paragraph",
+      "text": "نص قصير.",
+      "line": 10
+    },
+    {
+      "type": "heading",
+      "level": 2,
+      "text": "القسم الثاني",
+      "line": 12
+    },
+    {
+      "type": "paragraph",
+      "text": "نص آخر.",
+      "line": 14
+    }
+  ],
+  "data": {},
+  "diagnostics": []
+}

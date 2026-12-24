@@ -14,16 +14,19 @@ import {
   hasProseSection,
   holdsFlow,
   isWide,
+  contentsBar,
   masthead,
   mayGroup,
   pickStep,
   planAt,
   proseShape,
   renderMain,
+  sectionOf,
   standfirst,
   styleOf,
   tallyProse,
   pageParts,
+  type BarSection,
   type CtxMark,
   type Masthead,
   type PickScan,
@@ -39,6 +42,8 @@ import { plain } from './util.ts';
 export type IncrementalOp =
   /** Set the `<header class="mast">` (a complete element). */
   | { op: 'masthead'; html: string }
+  /** Set the contents bar, `<nav class="bar">` after the masthead; '' removes it (D70). */
+  | { op: 'bar'; html: string }
   /** Set or clear the `prose` class of `<main>`. */
   | { op: 'prose'; on: boolean }
   /** Set or clear the `dash` class of `<main>`: the page is a dashboard (spec §7, D80). The `style` op that comes with it adds or drops the dashboard rules. */
@@ -133,7 +138,8 @@ export interface IncrementalOptions extends RenderOptions {
 /** The comparison every check uses: whitespace between tags is not content; nothing else is normalized. */
 export const normalize = (html: string): string => html.replace(/>\s+</g, '><').trim();
 
-const STYLE_KEYS = ['accent', 'theme', 'width'] as const;
+/** The keys `styleOf` reads, and `width`, which sets the layout. */
+const STYLE_KEYS = ['accent', 'theme', 'width', 'fonts', 'palette', 'lang'] as const;
 /** What the masthead reads: `status` too, since a fact under the title may be a status word. */
 const MAST_KEYS = ['title', 'subtitle', 'author', 'date', 'meta', 'status'] as const;
 
@@ -344,6 +350,9 @@ class Renderer implements Incremental {
   private decided = false;
   private coded = false;
   private shaped = false;
+  /** The contents bar on the page, and the sections it was drawn from: the committed units that are a top-level heading. */
+  private bar = '';
+  private readonly sections: BarSection[] = [];
   /** The committed units that hold an `export`. */
   private readonly exportUnits: U[] = [];
 
@@ -463,6 +472,7 @@ class Renderer implements Incremental {
       decisions: this.decided,
       code: this.coded,
       shapes: this.shaped,
+      bar: this.bar !== '',
       theme: this.renderOpts.theme,
     });
   }
@@ -628,8 +638,22 @@ class Renderer implements Incremental {
     if (slotted)
       out.ops.push({ op: 'placeholder', id, html: u.html, minHeight: Math.max(...u.diagrams.map((d) => this.minH.get(d) ?? 0)) });
     else out.ops.push({ op: 'append', id, html: u.html });
+    const section = unit.kind === 'block' ? sectionOf(unit.block, u.html) : null;
+    if (section) {
+      this.sections.push(section);
+      this.showBar(contentsBar(this.meta(), this.sections), out.ops);
+    }
     // A flow diagram that is finished already is laid out now.
     if (!unfinished && slotted) out.add(this.redraw(u));
+  }
+
+  /** Put `html` in the bar's place; the first bar brings its rules, and one taken away again takes them with it. */
+  private showBar(html: string, ops: IncrementalOp[]): void {
+    if (html === this.bar) return;
+    const rules = (html === '') !== (this.bar === '');
+    this.bar = html;
+    ops.push({ op: 'bar', html });
+    if (rules) ops.push({ op: 'style', css: this.style(this.meta()) });
   }
 
   /** One unit as `render()` draws it, with every diagram `ctx.slot` claims left as a slot. */
@@ -831,7 +855,7 @@ class Renderer implements Incremental {
     const whole = new Ctx(doc, this.renderOpts);
     whole.cacheLayouts = true;
     const mh = masthead(doc, whole);
-    const { body, layout, h1At } = await renderMain(doc, whole, mh);
+    const { body, layout, h1At, bar } = await renderMain(doc, whole, mh);
     const prose = layout === 'prose';
     const dash = layout === 'dashboard';
     // The subtitle and byline that follow the first `#` heading are children of `<main>` of their own in `render()`, and part of
@@ -851,6 +875,8 @@ class Renderer implements Incremental {
       causes.push('masthead');
       edits.push({ op: 'masthead', html: mh.header });
     }
+    // A late `@toc`, or a heading the settle moved a level: the bar follows the finished page, and counts as no difference of its own.
+    if (this.settleOn) this.showBar(bar, ops);
     let f = 0;
     while (f < Math.min(mineUnits.length, theirUnits.length) && normalize(mineUnits[f].html) === normalize(theirUnits[f])) f++;
     const countMismatch = mineUnits.length !== theirUnits.length;

@@ -72,7 +72,7 @@ test('range: one bar per drawable row in both drawings; a row with a bad value i
     assert.match(s, /<desc id="[^"]+">Range chart, 4 rows on a date axis\. Discovery: Jan 5, 2026 to Feb 13, 2026; /);
     assert.doesNotMatch(s, /Broken/);
   }
-  assert.match(wide, /viewBox="0 0 640 /);
+  assert.match(wide, /viewBox="0 0 820 /);
   assert.match(narrow, /viewBox="0 0 360 /);
   assert.match(html, /<th scope="row">Broken<\/th>/);
   assert.match(html, /<figcaption>Release plan<\/figcaption>/);
@@ -269,7 +269,7 @@ test('semantic series colours: status-word series use the status tokens; mixed n
   assert.equal(count(svgs(html)[0], /<path class="s-bad"/g), 3);
   assert.doesNotMatch(html, /class="c\d"/);
   const mixed = await frag(chart({ kind: 'line', data: 'mix', x: 'month', y: ['good', 'revenue'] }));
-  assert.match(mixed, /<i class="c1"><\/i>good<\/span><span><i class="c2"><\/i>revenue/);
+  assert.match(mixed, /<i class="c1"><\/i>good<\/span><span><i class="c2 ln2"><\/i>revenue/);
   // focus on a category keeps the semantic colour on the focused bars.
   const focus = svgs(await frag(chart({ kind: 'bar', data: 'st', x: 'month', y: ['good', 'bad'], focus: 'Feb' })))[0];
   assert.match(focus, /<path class="s-good"[^>]*><title>Feb · good/);

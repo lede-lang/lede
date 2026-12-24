@@ -4,6 +4,7 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { walkBlocks } from '@lede-lang/core';
 import type { Diagnostic, LedeDocument } from '@lede-lang/core';
+import { EncodingError, decode } from './text.ts';
 
 /** The largest icon file read, in bytes. */
 const ICON_MAX = 64 * 1024;
@@ -28,13 +29,13 @@ export interface Pack {
   /** Kinds that start with this belong to the pack: `aws-` makes `aws-lambda` name the icon `lambda`. */
   prefix: string;
   icons: IconRule[];
-  aliases: Record<string, string>;
+  aliases: ReadonlyMap<string, string>;
   groups: Record<string, GroupLook>;
 }
 export class PackFileError extends Error {}
 
 /** With no pack, a kind names the file of the same name: kind `queue` is `queue.svg`. An absent file is no finding. */
-const PLAIN: Pack = { name: '', prefix: '', icons: [{ prefix: '', suffix: '', strip: [] }], aliases: {}, groups: {} };
+const PLAIN: Pack = { name: '', prefix: '', icons: [{ prefix: '', suffix: '', strip: [] }], aliases: new Map(), groups: {} };
 
 const KIND = /^[a-z][\w-]*$/;
 const STROKE = /^(#[0-9a-fA-F]{6}|fg)$/;
@@ -58,9 +59,9 @@ export function loadPack(path: string): Pack {
   if (stat.size > PACK_MAX) return fail('larger than 64 KiB');
   let raw: unknown;
   try {
-    raw = JSON.parse(readFileSync(path, 'utf8'));
-  } catch {
-    return fail('not JSON');
+    raw = JSON.parse(decode(readFileSync(path)));
+  } catch (e) {
+    return fail(e instanceof EncodingError ? e.message : 'not JSON');
   }
   if (!isRecord(raw)) return fail('not a JSON object');
   if (raw['lede-pack'] !== 1) return fail('"lede-pack" must be 1');
@@ -75,10 +76,10 @@ export function loadPack(path: string): Pack {
       return fail('an "icons" rule holds "prefix", "suffix" (text) and "strip" (a list of text)');
     icons.push({ prefix: (r.prefix ?? '') as string, suffix: (r.suffix ?? '') as string, strip: strip });
   }
-  const aliases: Record<string, string> = {};
+  const aliases = new Map<string, string>();
   for (const [k, v] of Object.entries(isRecord(raw.aliases ?? {}) ? (raw.aliases ?? {}) : fail('"aliases" must be an object'))) {
     if (!isText(v)) return fail(`alias "${k}" must be text`);
-    aliases[k] = v;
+    aliases.set(k, v);
   }
   const groups: Record<string, GroupLook> = {};
   for (const [k, v] of Object.entries(isRecord(raw.groups ?? {}) ? (raw.groups ?? {}) : fail('"groups" must be an object'))) {
@@ -146,7 +147,7 @@ export function attachIcons(doc: LedeDocument, dir: string | null, pack: Pack | 
     for (const n of dir === null ? [] : b.nodes) {
       if (!n.kind?.startsWith(p.prefix)) continue;
       const name = n.kind.slice(p.prefix.length);
-      const file = icons().names.get(p.aliases[name] ?? name);
+      const file = icons().names.get(p.aliases.get(name) ?? name);
       const uri = file ? read(file, encode) : null;
       if (uri) n.icon = uri;
       else if (file)

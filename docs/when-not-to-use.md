@@ -12,6 +12,10 @@ Lede is for a model writing a page for people. Other jobs have better tools.
 - **Multi-turn agent loops where output tokens are a small part of the bill.** Lede pages took about 7 times fewer output tokens than HTML for Opus and Sonnet, and 4.6 times fewer for Haiku (D50). That matters most for single-shot pages at volume. If a loop spends its tokens on tool calls and context, the saving is small.
 - **Safety limits you should know.** A link the reader clicks is not blocked, so a page can still send a reader to an address that carries data. The default output asks the browser for no script and no automatic remote fetch; a link still needs a click. `--allow-remote` lets `https:` images load, `--unsafe-html` keeps raw `html:` blocks, and `--artifact` writes no page policy of its own, so the host's policy decides, and `--shell` adds one fixed script, pinned by hash in the page's policy. [`demos/exfil`](../demos/exfil/README.md) runs each of these in a browser.
 
+- **Very large pages and very large diagrams.** A source is at most 5 MB, a flow diagram at most 200 boxes, a donut eight named slices, a page of tabs 12 tabs.
+  Past a limit `lede check` says so ([every limit](../spec/lede-0.1.md#9-command-line-and-diagnostics-format-lede-langcli)). A few hundred rows in a table is a page nobody reads; link the CSV.
+- **Pages in a language other than English, in part.** Text, headings, links, wrapping and right-to-left layout work in any script (`@lang`). The few words the compiler adds ("Data", "Contents", "Note") are English.
+
 ## What it is for
 
 Single-shot reports, status pages, comparisons, runbooks and decision pages that a model writes once and a person reads, on a phone or a desktop, in light or dark. The model writes far fewer tokens and the compiler handles layout, charts, diagrams and accessibility. An ordinary build is one self-contained file with no script.

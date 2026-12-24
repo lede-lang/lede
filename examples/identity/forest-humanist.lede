@@ -1,0 +1,44 @@
+@title Riverbank planting plan
+@subtitle Spring season, north bank
+@author Joana Reis, Volunteer coordinator
+@date 2027-01-08
+@palette forest
+@fonts humanist
+@toc on
+
+The north bank lost about four metres of soil to the November flood. This plan puts roots back in it before the next one.
+
+kpi Bank to plant | 320 m | two stretches | neutral
+kpi Trees ready | 1,150 | of 1,200 | good
+kpi Volunteers signed up | 64 | 80 needed
+
+## What goes where
+
+data trees = species,trees,spacing m,where
+data trees += Willow,480,1.0,Waterline
+data trees += Alder,420,1.5,Lower bank
+data trees += Hazel,180,2.0,Upper bank
+data trees += Oak,70,6.0,Top of the slope
+
+table trees
+
+chart donut trees x=species y=trees title="Trees by species"
+
+## Season
+
+data season = job,start,end
+data season += Clear debris,1,3
+data season += Lay matting,3,5
+data season += Plant willow and alder,5,9
+data season += Plant hazel and oak,8,11
+data season += Water and check,9,16
+
+chart range season from=start to=end title="Weeks from February 1"
+
+## On the day
+
+1. Meet at the footbridge at nine.
+2. Bring gloves and boots that can get wet.
+3. Work in pairs: one digs, one plants.
+
+!! The bank is soft below the matting line. Nobody works there alone.

@@ -37,13 +37,13 @@ test('marks never change the plot size or the axis', async () => {
   assert.deepEqual(ticks(marked), ticks(bare));
   const h = (s: string) => Number(/viewBox="0 0 \d+ (\d+)"/.exec(s)![1]);
   assert.ok(h(marked) > h(bare));
-  assert.match(bare, /viewBox="0 0 640 280"/);
+  assert.match(bare, /viewBox="0 0 820 280"/);
 });
 
 test('charts without marks render exactly as before (no marker output at all)', async () => {
   const html = await page('chart line u y=rate target="99.9 SLO" labels');
   assert.doesNotMatch(html, /mk-|class="mark"|Event|Events:/);
-  assert.match(html, /viewBox="0 0 640 280"/);
+  assert.match(html, /viewBox="0 0 820 280"/);
   assert.match(html, /viewBox="0 0 360 220"/);
 });
 

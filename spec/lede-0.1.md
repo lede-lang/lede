@@ -138,6 +138,8 @@ warnings (W). Diagnostic codes are stable identifiers; messages are not normativ
 Any line no other rule claims. Consecutive text lines join with a single space into one
 paragraph; a blank line or any other block ends it. Inline markup (§5) applies.
 
+A Markdown table is a paragraph too, pipes included. Its rule line (`|---|---|`) is W `markdown-table`, which names the `table` form (§4.14, D94).
+
 ### 4.2 Escape
 `\` at the start of a line removes itself and forces the rest to be paragraph text, so
 `\# not a heading`, `\- not a list`, `\table stakes` are prose.
@@ -146,12 +148,24 @@ paragraph; a blank line or any other block ends it. Inline markup (§5) applies.
 `@key value`. Known keys: `title` (document title; if no `#` heading repeats it, it is rendered
 as the page heading and `#` headings shift down one level), `subtitle`, `description`, `author`,
 `date`, `accent` (a `#hex` color), `theme` (`light` | `dark` forces one), `lang`, `width`
-(`wide` | `narrow`, below), `fonts`, `status`, `meta`, `image` and `canonical` (each below). W `unknown-meta` for other keys
+(`wide` | `narrow`), `fonts`, `palette`, `toc`, `status`, `meta`, `image` and `canonical` (each below). W `unknown-meta` for other keys
 (still stored).
 
+`theme`, `width`, `fonts`, `palette` and `toc` take one of a fixed list of words, read in any case (`Wide` is `wide`) and stored in lower
+case (D94). `lang` takes a language tag (BCP 47: `en`, `pt-BR`, `zh-Hant`). Any other value is W `meta-value` with `detail {key, value,
+allowed}` (`value` as written; `lang` has no `allowed`), and the page is drawn as if the line were absent. The empty value is no value and has
+no warning.
+
+`fonts` picks the faces of the page, each a stack of fonts the reader's system has (D74): `editorial` (the default), `clean`, `book`, `modern`,
+`humanist` or `slab`. `palette` picks its colours: `paper` (the default), `slate`, `sand`, `forest` or `plum`, each with a light and a dark set.
+Nothing is fetched for either. `toc` is the contents bar (§7): `off` leaves it out and `on` asks for it from two sections.
+
+A `lang` written from right to left (Arabic, Hebrew, Persian, Urdu and the others in those scripts, or a tag that names such a script) lays the
+page out from the right (§7).
+
 `width` overrides the layout class a page is given from its blocks (§7, D80): `wide` sets the page as a dashboard, with the 64rem
-column, on any page; `narrow` keeps the 46rem column on a page that would be a dashboard. Any other value, `Wide` and the empty value
-included, is ignored without a diagnostic, as an unknown `theme` is, and the layout comes from the blocks.
+column, on any page; `narrow` keeps the 46rem column on a page that would be a dashboard. With any other value the layout comes from the
+blocks.
 
 `status` gives the page its own status words (D80): `@status Shipped=good, Parked=neutral, Needs review=warn`, each entry a word, an
 `=` and one of five tones, `good`, `warn`, `bad`, `info` or `neutral` (`neutral` is a grey chip). The line is repeatable; later lines add.
@@ -179,19 +193,25 @@ written in its normalised form, so `https://x.example/a/../b.png` is `https://x.
 
 `accent` must be a CSS hex color (`#rgb`, `#rgba`, `#rrggbb` or `#rrggbbaa`); any other value is W
 `accent-value` and the house accent is used. The accent colors link and label text, so it needs WCAG AA
-text contrast, 4.5:1, against the theme's page background, card surface and note tint; below that it is W
+text contrast, 4.5:1, against the page background, card surface and note tint of the page's `palette` in that theme; below that it is W
 `accent-contrast` on the `@accent` line (a translucent accent is composited first), and the house accent is used,
 as for `accent-value`: a page's text contrast does not depend on the writer's color. The theme checked is
 the one the accent lands on: with no `theme` the accent applies to the light theme and dark mode keeps the
 house accent, so only light is checked; with `theme dark` the dark theme is. The check runs once the whole
 document is read, so `@theme` may come after `@accent`. The compiler never darkens or lightens a color: it uses yours whole
-or not at all. An operator's brand tokens (`lede build --theme`, §9) replace the palette, and then the page's `@accent` is ignored: W
-`theme-override` `{key}` with `key` `accent`, on each `@accent` line, and none of the checks above run on it.
+or not at all. An operator's brand tokens (`lede build --theme`, §9) replace the palette, and then the page's `@accent` and `@palette` are
+ignored: W `theme-override` `{key}` with `key` `accent` or `palette`, on each such line, and none of the checks above run on the accent.
 
 ### 4.4 Headings
 `#`, `##`, `###`. Deeper levels: W `heading-depth`, rendered as `###`. Empty text: E
 `empty-heading`. A heading closes an open grid (§4.16). A heading more than one level deeper than the heading before it is W
 `heading-skip` with `detail {from, to}` (levels as written); the compiler does not change it.
+
+Every heading has an `id` made from its text, so a link can name it: `[the numbers](#results)` (D94). The id is the text without its
+markup, in lower case and Unicode NFC, with everything but letters, marks, digits, `_` and `-` dropped, runs of white space as one `-`, and at
+most 60 characters; `section` when nothing is left. Letters of every script are kept, so `## 概要` is `#概要`. A second heading with the same
+id gets `-2`, a third `-3`. An id of the kind the compiler uses itself (`contents-end`, `lede-shell`, `dc1`, `c1-t`, `d3-a-bad`) gets `section-` before it:
+`## D3 results` is `#section-d3-results`.
 
 ### 4.5 Lists
 `- item`, `1. item` (or `1)`), `- [ ] task`, `- [x] done`. Consecutive items of the same kind
@@ -305,14 +325,14 @@ trailing unit among `ms s gb mb tb x × pt pts` are ignored. Anything else is no
 | `y=col,col` | every other column with a numeric cell | series |
 | `title="…"` | none | caption |
 | `unit=…` | none | `$` `€` `£` prefix the value; `%` suffixes; anything else suffixes after a space |
-| `min=` `max=` | from data | axis range; `min` must be below `max` |
+| `min=` `max=` | from data | axis range; `min` must be below `max`. Bars, lines and areas that run past it are cut at the edge of the plot (D95) |
 | `focus=col` | none | that series takes the first color, the rest grey |
-| `target="N label"` | none | dashed reference line at N (the axis range includes it), labeled |
+| `target="N label"` | none | dashed reference line at N (the axis range includes it, a `min=` or `max=` short of it too), labeled |
 | `stack` | off | stack series (`bar`, `hbar`, `area`) |
 | `labels` | auto | print values. Bars: on whenever every label fits over its bar; the flag forces it. Lines: the last point |
 
-Bars and areas always include zero. A line chart starts at zero only when its minimum is below
-half its maximum; otherwise the axis is padded around the data.
+Bars and stacked areas always include zero. A line or area chart does too, unless its values all have one sign and span less than
+a quarter of the largest; then the axis is padded around the data and marked with a break.
 
 `chart donut` draws one ring of shares, each row of the data one slice. It reads `x=` (the slice names), one `y=` column (the
 values), `title=`, `unit=`, `focus=` and `labels`; `stack`, `mark=`, `target=`, `min=`, `max=` and `hatch=` mean nothing on a ring and are
@@ -320,13 +340,13 @@ ignored with one W `chart-option` each. The ring shows the total at its centre, 
 value and share, and a data table in a `<details>` with a Share column. Shares are in tenths of a percent, rounded by largest remainder, so
 the printed shares always add to 100. A zero value keeps its row in the legend and table but draws no slice. `focus=name` keeps that
 slice's own color and greys the rest. The first 8 rows are named slices; the remaining rows are summed into one grey `Other` slice (W
-`chart-donut`), and the table still lists every row; `focus=` on a folded row is W `chart-option`. An empty cell makes no slice. A value that is not a number, or is negative, is
+`chart-donut`), and the table still lists every row; `focus=` on a folded row, or on one with an empty cell, is W `chart-option`. An empty cell makes no slice. A value that is not a number, or is negative, is
 E `chart-donut` and no chart is drawn: the parts of a whole have no sign, so nothing is clamped or guessed. Without `y=`, a data set with no numeric column besides `x` is
 E `chart-no-series`. Rows are not sorted; the writer's order is kept.
 - E `chart-kind`, `missing-data`, `unknown-data`, `unknown-column`, `chart-no-series`,
   `chart-option` (non-numeric `min`/`max`), `chart-donut` (a value of a donut that is not a number or is negative).
 - W `non-numeric` (cells left out), `chart-donut` (more than 8 rows on a donut; the rest are folded into `Other`), `chart-option` (unknown option, `stack` on a line chart, an option a donut does not use, or `min=` not below `max=`: each
-  is then ignored). Words that spill out of an unquoted value (`title=Deploys per week`) are one warning that names the option
+  is then ignored; an option the kind does not take, `smooth=yes`, is named with the ones it does, D94). Words that spill out of an unquoted value (`title=Deploys per week`) are one warning that names the option
   as it was probably meant (`title="Deploys per week"`), and a `"` that is never closed is a warning too, since the rest of the
   line became its value; `table-option` and `diagram-option` report both the same way. One of `min=` and `max=` given alone is
   ignored by the renderer, with no diagnostic, when it would leave no range against the end the data sets (`max=-5` over
@@ -343,7 +363,7 @@ matches exactly, or else case-insensitively with runs of spaces collapsed. The c
 right-aligned. A cell whose whole text is a status word from the renderer's lexicon (done, on
 track, ready, at risk, in progress, blocked, failed, go, no-go, …), or one the page defines with `@status` (§4.3), renders as a pill that keeps
 the word as its text. The built-in words that mean "not yet" (not started, todo, tbd, skipped, paused, on hold) are the `neutral` tone. Sorting is numeric when every cell of the sort column is numeric, else lexical.
-- E `unknown-data`, `unknown-column`, `table-option` (bad `limit`). W `table-option` (ignored, or an unclosed `"`), `table-row`
+- E `unknown-data`, `unknown-column`, `table-option` (bad `limit`). W `table-option` (an unknown option, a word that is ignored, or an unclosed `"`), `table-row`
   (a `: a | b` line that is not a row, below).
 
 **Block form (D80).** An inline table with a header and no rows on its own line takes its rows from the lines below it:
@@ -402,12 +422,17 @@ are already in the page; any other image keeps it.
 `grid N [count=M]` (N from 1 to 4, M defaults to N) places the next M rendered blocks in N
 columns. Data lines, diagram lines and blank lines do not count. A heading closes the grid
 early (W `grid-unfilled`), as does the end of the document. Grids do not nest: a `grid` line
-inside a grid closes the first one.
+inside a grid closes the first one. An option other than `count=` is W `grid-option` and ignored.
 
 ### 4.17 Diagrams
 `diagram NAME [flow|sequence] [dir=LR|TB|RL|BT] [title="…"]` declares a diagram. Statements
 are lines starting `NAME:` and may appear anywhere after the declaration, interleaved with
-other blocks. A diagram renders where it is declared.
+other blocks. A diagram renders where it is declared. An option other than `dir=` and `title=` is W `diagram-option` and ignored.
+
+A flow diagram has at most 200 nodes, and at most `n + floor(4000 / (n + 20))` edges on `n` nodes (106 on 40 nodes, 218 on 200): the time to lay
+one out grows much faster than its size, and a tangle past this takes minutes and cannot be read (D94). More is E `diagram-size`, once per
+diagram, on its declaration, with `detail {name, what, count, max}` (`what` is `nodes` or `edges`). A page built all the same (`--force`)
+shows the diagram as a list of what is connected to what. A sequence diagram has no such limit.
 
 **Flow** statements:
 - Node: `id "Label" [kind] ["sub label"] [focus]`. Order of the extras is free; the first quoted
@@ -765,7 +790,7 @@ path named twice (`./` ignored) is E `tab-duplicate` `{path}`, and a thirteenth 
 (§9) reads them as it reads a `data` file, from the manifest's directory tree.
 
 The manifest's `@` keys are the page's: its title, masthead, palette, fonts, accent, theme, language, description and head tags, and
-`--theme` applies to every tab. A part's `@theme`, `@accent`, `@fonts`, `@lang`, `@description`, `@image` and `@canonical` are left
+`--theme` applies to every tab. A part's `@theme`, `@accent`, `@fonts`, `@palette`, `@toc`, `@lang`, `@description`, `@image` and `@canonical` are left
 out of the page of tabs, each W `tab-part-meta` `{key, part}` on its line in the part; its standalone page is unchanged. Its `@title`,
 `@subtitle`, `@author`, `@date`, `@meta`, `@status` and `@width` apply to its own tab, so a part's facts row is where its writer and
 review date go. A part may not hold tab lines (E `tab-nested` `{path}`, reported in the part). The tabs share one page, so a question name
@@ -817,7 +842,8 @@ row and raises one count, and nothing already drawn moves. A `template` is emitt
 fence shows it with the text so far, and a snapshot after the `template` line and before the fence shows no template. The warnings
 `toggle-needs`, `bucket-empty` and `template-fence` are reported when the document ends. A `decision` is emitted on its declaration and gains an option, a question or a role from each later `NAME:` line;
 half written, it is the card so far, and the question and status are drawn from the first line. A snapshot of a partial document (with the open
-block flushed) is always a valid document. The partial last line (no `\n` yet) is not parsed.
+block flushed) is always a valid document. A source is at most 5 MiB (5 × 1024 × 1024 UTF-16 code units, in a stream as in a file): the
+parser reads up to there, reports E `source-size` `{max}` once and reads no more (D94). The partial last line (no `\n` yet) is not parsed.
 
 A streaming consumer learns of the exceptions as events, in line order, beside the blocks it is given: `block` (a
 block is final), `update` (a `name:` line changed a diagram already given, or a `data NAME +=` or `NAME: a | b` line appended rows to that
@@ -878,6 +904,20 @@ written anywhere else was given on its declaration.
   the one `<link>` is a navigation, not a fetch: the CSP is unchanged and the page fetches nothing for these tags. `--artifact` writes none
   of them (§9).
 - No remote fetches by default (system font stacks, no remote images).
+- Contents bar (D94, first set out in D70). A page with four or more sections has a `<nav class="bar" aria-label="Contents">` after its masthead, one link to each. A section is
+  a `##` heading drawn on its own (not one drawn inside a card or another grouped unit); `@toc on` asks for the bar from two sections and
+  `@toc off` leaves it out. On a page wider than a phone it stays at the top while the reader scrolls (`bar sticky`) if it has ten links or fewer
+  and they fit one line at the narrowest such page; otherwise it is a wrapped strip that scrolls away. Its first link, seen when it takes
+  focus, passes the bar by. Print and a page of tabs, which has its own bar, have none.
+  Its rules are in the stylesheet of a page that has one and no other.
+- Faces and palettes (§4.3, D74, D94). A pairing sets three tokens, `--head`, `--body` and `--prose`; labels, chips, tables, charts and diagrams stay
+  on `--ui` and code on `--mono` in every one, since the compiler measures that text. A palette replaces the twelve palette tokens below in
+  the light block, the dark block and print. Every palette meets 4.5:1 for text on its page, card and tint, in both themes.
+- Right-to-left pages (§4.3 `lang`, D94). `<html>` gets `dir="rtl"`, and the page is laid out from the right: margins, borders, lists, tables and
+  the contents bar. Code, charts and diagrams keep their own left-to-right order. `--artifact` output has no `<html>`, so the host's page
+  sets the direction there.
+- Text in full-width scripts (Chinese, Japanese, Korean) is measured one em to a character where the compiler sizes a label, and a label
+  breaks between two such characters, so boxes fit it.
 - Brand tokens (D80). The stylesheet is written from one palette table in `@lede-lang/core` (`PALETTES`, the house palette is `paper`; the shared status,
   chart and heat colours are `FIXED_TOKENS`), so there is one copy of every colour. `render(doc, { theme })`, `compile(src, { theme })` and the incremental
   form take an optional validated `ThemeTokens`, which `parseTheme(text, { strict })` in `@lede-lang/core` returns with its diagnostics (§9). Its twelve
@@ -912,12 +952,17 @@ written anywhere else was given on its declaration.
   byte.
 - Light and dark themes from CSS custom properties; `prefers-color-scheme` plus
   `data-theme="light|dark"` on `<html>` to override. Print uses the light tokens whatever the device or `@theme` says (paper is
-  white), keeps a figure, card, note, quote or table row on one page where it fits, and wraps code lines.
-- Usable at 360px wide without page-level horizontal scroll. Charts ship a narrow variant;
+  white), keeps a figure, card, note, quote or table row on one page where it fits, wraps code lines and table cells, opens every
+  `<details>` but a chart's data table, which it leaves out, and asks the browser to print chips and chart colours as drawn.
+- Usable at 360px wide without page-level horizontal scroll. Charts ship a narrow variant, and a chart that fills a dashboard's column is
+  drawn for its width (820 units, against 640 in the 46rem column), so its text is the size of the page's;
   wide tables and diagrams scroll inside their own box.
 - Every SVG has `role="img"` with `<title>` and `<desc>` (charts describe range and extremes;
   diagrams list groups and edges); every chart also carries its data as a table in
-  `<details>`. Table headers use `<th scope>`.
+  `<details>`. Table headers use `<th scope>`. A diagram's `<desc>` names its nodes with their kinds and sub labels, its groups, its edges with
+  their labels, and any node with no edge; a sequence's names its messages, notes and `alt`/`opt` frames in order.
+- Colour is not the only cue (D94). The second and later lines of a line chart are dashed, each its own way, on the chart and in its legend;
+  bars and slices carry a legend and the data table. Under forced colours (Windows high contrast) chips, bars and marks keep their outlines.
 - Every box that can scroll sideways (tables, diagrams, code blocks, chart data) takes keyboard
   focus (`tabindex="0"`) and has an accessible name.
 - The package also exposes an incremental form, `createIncremental(meta, data, opts)`, that takes the blocks of a
@@ -925,7 +970,8 @@ written anywhere else was given on its declaration.
   the stream ends, the markup it has built equals the `<main>` that `render()` writes for the whole document, and it carries
   no script. The layout class is decided as the blocks arrive: `@width wide` is a dashboard from the first block, and otherwise
   the page becomes one at the first block a dashboard has, unless a section of prose, the prose layout or `@width narrow` came first;
-  a `dash` operation sets the class of `<main>` (as `prose` does) and a `style` operation adds the dashboard rule. A section of prose
+  a `dash` operation sets the class of `<main>` (as `prose` does) and a `style` operation adds the dashboard rule. A `bar` operation carries the
+  contents bar's HTML, or `''` for none, each time a section changes it; the host puts it after the masthead. A section of prose
   that arrives later takes the class off when the stream ends, and so does the settle. Question words (§4.18) stream as the controls `render()` draws, and so do the editor words (§4.19): `param`, `toggle`,
   `preset` and `template` are drawn when read, a `bucket` set is drawn again in place for each item line (the `bucket-update` of §6; its
   `bucket-seal` adds nothing, since every update drew it in full), and a `template` fence still open is drawn, with the text so far, in the open
@@ -949,7 +995,22 @@ with a migration note; once 1.0 ships, grammar changes follow an RFC process (to
 ## 9. Command line and diagnostics format (`@lede-lang/cli`)
 
 The command is `lede`, the bin of the npm package `@lede-lang/cli` (Node 22.12+; it runs as compiled JavaScript). The library
-packages are `@lede-lang/core` (parser) and `@lede-lang/html` (renderer). The three share one version (D48).
+packages are `@lede-lang/core` (parser) and `@lede-lang/html` (renderer). The three share one version (D48). On an older Node the command prints one line that names the version it needs and exits 70.
+
+Limits (D94). A file past one is refused with a diagnostic or a one-line error, never read in part without saying so:
+
+| What | Limit | Where it is said |
+|---|---|---|
+| a `.lede` source | 5 MiB | E `source-size` (§6) |
+| a data file or a tab's part | 5 MiB | E `data-file`, E `tab-path` |
+| nodes and edges of a flow diagram | 200, and §4.17's formula | E `diagram-size` |
+| slices of a donut | 8 named, the rest as `Other` | W `chart-donut` |
+| tabs on a page | 12 | E `tab-count` |
+| one inlined image, and all of a page's | §9, Images | W `image-inline` |
+
+Every file the command reads as text is UTF-8, with or without a byte order mark. One that is not (UTF-16, a legacy encoding, a binary file) is E
+`encoding` with `detail {kind}`, `kind` one of `utf-16`, `binary` or `invalid`, and nothing is built from it, `--force` or not; a data file that is
+not is E `data-file` with the same words. `--fix` leaves such a file alone.
 
 `lede check FILE... [--json] [--fix [--dry-run]] [--artifact] [--image-max=SIZE] [--link-images] [--external [--allow=HOST,...]] [--theme TOKENS [--theme-strict]] [--icons DIR] [--pack FILE]` prints every diagnostic and exits 1 if any is an error, 0 otherwise (2 for
 a usage error or a missing file). Without `--json`, its last line, on stderr, is `ok` only when no file had a diagnostic of either
@@ -1197,7 +1258,8 @@ the five tones. So does `note-kind` (§4.7) `{word, use}`. So does `meta-url` (�
 `value` the text as written and `kind` one of `relative`, `data`, `scheme` or `invalid`. So does `artifact-image` `{src, kind}`: `src` is the image path as written and `kind` is
 `local`. So does `image-inline` `{src, reason}`: `src` is the path as written and `reason` is `size`, `page-size`, `type`, `missing` or `outside`. So does `diagram-icon` `{node, kind, reason}`: the node's id, its kind as written and `unknown` or `type`; for a group it is `{group, kind, reason}`, with the group's id and `unknown`, `missing` or `type` (§9, Icons and packs). The brand-token codes carry it too:
 `theme-value` `{key, value}`, `theme-key` `{key}` (`fonts` also has `reason`), `theme-adjusted` `{token, theme, from, to, ratio, required, against}`, `theme-surface`
-`{token, theme, required, against}` and `theme-override` `{key}`. So does `heading-skip` (§4.4) `{from, to}`: the level of the heading before and of this one, as written (`--fix` leaves it). So does the error
+`{token, theme, required, against}` and `theme-override` `{key}`. So do the codes of D94: `meta-value` (§4.3) `{key, value, allowed}` (no `allowed` for `lang`), `diagram-size` (§4.17) `{name, what, count, max}`,
+`source-size` (§6) `{max}` and `encoding` (above) `{kind}`; `grid-option` and `markdown-table` have none. So does `heading-skip` (§4.4) `{from, to}`: the level of the heading before and of this one, as written (`--fix` leaves it). So does the error
 form of `data-redefined` (§4.11) `{name, columns, redefined}`; the warning of the same code has none. The tab codes (§4.21) carry it:
 `tab-trailing` `{first}`, `tab-duplicate` `{path}`, `tab-count` `{count, max}`, `tab-path` `{path, kind}`, `tab-stale` `{path, pinned,
 actual}`, `tab-nested` `{path}`, `tab-part-meta` `{key, part}` and `tab-field-clash` `{name, other}`.

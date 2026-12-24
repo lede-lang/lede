@@ -4,7 +4,7 @@ import { esc, fmtNum, inline, maxOf, minOf, plain, textWidth, wrapTo } from './u
 
 const FONT = 12;
 const TARGET_FONT = 12;
-const X_LINE = 14; // height of a second line of x labels
+const X_LINE = 15; // height of a second line of x labels
 
 export function niceTicks(lo: number, hi: number, n = 5): number[] {
   // A range that is not a range (an end that is not finite, or `hi` below `lo`) still gets an axis: a renderer never writes NaN.
@@ -28,26 +28,61 @@ export function niceTicks(lo: number, hi: number, n = 5): number[] {
  * The axis range after `min=` and `max=`: `lo` to `hi` is the range the data asks for, and an option replaces its end only while the
  * range stays a range. `max=-5` over positive values, `min=100` over smaller ones, or a pair the parser did not refuse (a document
  * built by hand) would leave nothing to draw and divide by zero, so that option is dropped and `min`/`max` say which one held.
+ * A `target=` past a pinned end moves that end out to it: the line the writer asked for is always on the chart (D95).
  */
 function pinnedRange(c: ChartBlock, lo: number, hi: number): { lo: number; hi: number; min: boolean; max: boolean } {
   const min = c.min !== null && Number.isFinite(c.min) && c.min < hi;
-  if (min) lo = c.min!;
+  if (min) lo = Math.min(c.min!, c.target?.value ?? Infinity);
   const max = c.max !== null && Number.isFinite(c.max) && c.max > lo;
-  if (max) hi = c.max!;
+  if (max) hi = Math.max(c.max!, c.target?.value ?? -Infinity);
   return { lo, hi, min, max };
 }
 
-/** Number format shared by every label in one chart, picked from the largest magnitude on the axis. */
-export function scaleFormat(maxAbs: number): (v: number) => string {
-  const f = scaleFormatRaw(maxAbs);
-  return (v) => (v === 0 ? '0' : f(v));
+/** `v` with at most `digits` decimals (2 or more), and thousands grouped; one that rounds to nothing keeps its own digits. */
+const decimals = (v: number, digits: number): string =>
+  Math.abs(v) >= 1000
+    ? v.toLocaleString('en-US', { maximumFractionDigits: digits })
+    : `${+v.toFixed(Math.min(Math.max(2, digits), 100)) || fmtNum(v)}`;
+
+/** The sum of `vs`; parts that cancel out give 0, not the 5.6e-17 that floating point leaves. */
+function netTotal(vs: number[]): number {
+  const sum = vs.reduce((a, v) => a + v, 0);
+  return Math.abs(sum) < 1e-12 * maxOf(vs.map(Math.abs), 0) ? 0 : sum;
 }
 
-function scaleFormatRaw(maxAbs: number): (v: number) => string {
-  if (maxAbs >= 1e9) return (v) => `${+(v / 1e9).toFixed(2)}B`;
-  if (maxAbs >= 1e6) return (v) => `${+(v / 1e6).toFixed(2)}M`;
-  if (maxAbs >= 1e4) return (v) => `${+(v / 1e3).toFixed(1)}k`;
-  return (v) => fmtNum(v);
+/** How many decimals write `step` exactly (0 to 10). */
+function stepDigits(step: number): number {
+  let digits = 0;
+  while (digits < 10 && Math.abs(step - +step.toFixed(digits)) > step * 1e-6) digits++;
+  return digits;
+}
+
+/**
+ * Number format shared by every label in one chart, picked from the largest magnitude on the axis and, for a fine axis, the step
+ * between its ticks: ticks 0.025 apart need three decimals.
+ */
+export function scaleFormat(maxAbs: number, step = 1): (v: number) => string {
+  /** `v` in units of `size`; a value too small to show in them (3,000 on an axis of millions) is written out, not printed as 0M. */
+  const compact = (size: number, digits: number, suffix: string) => (v: number) => {
+    const n = +(v / size).toFixed(digits);
+    return n === 0 ? fmtNum(v) : `${n}${suffix}`;
+  };
+  if (maxAbs >= 1e9) return compact(1e9, 2, 'B');
+  if (maxAbs >= 1e6) return compact(1e6, 2, 'M');
+  if (maxAbs >= 1e4) return compact(1e3, 1, 'k');
+  return plainFormat(step);
+}
+
+/** Numbers written out, with the decimals a step needs and no unit of thousands. */
+function plainFormat(step: number): (v: number) => string {
+  const digits = stepDigits(step);
+  return (v) => decimals(v, digits);
+}
+
+/** The format of a chart's description, list and table: as written on the page, with three significant digits for a set all under 0.1. */
+function valueFormat(vals: number[]): (v: number) => string {
+  const top = maxOf(vals.map(Math.abs), 0);
+  return top > 0 && top < 0.1 ? (v) => decimals(v, Math.ceil(-Math.log10(top)) + 2) : fmtNum;
 }
 
 let currentFormat: (v: number) => string = fmtNum;
@@ -55,9 +90,36 @@ let currentFormat: (v: number) => string = fmtNum;
 export function withUnit(v: number, unit: string | null): string {
   const s = currentFormat(v);
   if (!unit) return s;
-  if (unit === '$' || unit === '€' || unit === '£') return v < 0 ? `-${unit}${s.slice(1)}` : `${unit}${s}`;
+  if (unit === '$' || unit === '€' || unit === '£') return s.startsWith('-') ? `-${unit}${s.slice(1)}` : `${unit}${s}`;
   if (unit === '%') return `${s}%`;
   return `${s} ${unit}`;
+}
+
+/**
+ * A number axis from `lo` to `hi`: its ticks, their labels and the range drawn, with `currentFormat` set to write its values. A pinned
+ * end keeps its value and drops the ticks past it; a free end moves out to its last tick.
+ */
+function numberAxis(
+  lo: number,
+  hi: number,
+  narrow: boolean,
+  pin: { min: boolean; max: boolean },
+  unit: string | null,
+): { ticks: number[]; tickLabels: string[]; lo: number; hi: number } {
+  const all = niceTicks(lo, hi, narrow ? 3 : 5);
+  const last = all[all.length - 1];
+  const from = pin.min ? lo : all[0];
+  const to = pin.max ? hi : last;
+  const ticks = all.filter((t) => t >= from - 1e-9 && t <= to + 1e-9);
+  const step = all[1] - all[0];
+  currentFormat = scaleFormat(Math.max(Math.abs(all[0]), Math.abs(last)), step);
+  let tickLabels = ticks.map((t) => withUnit(t, unit));
+  // A compact format ("1M") can print several ticks of a narrow range identically: spell them out.
+  if (new Set(tickLabels).size < tickLabels.length) {
+    currentFormat = plainFormat(step);
+    tickLabels = ticks.map((t) => withUnit(t, unit));
+  }
+  return { ticks, tickLabels, lo: from, hi: to };
 }
 
 /** `cls` is the drawn colour class (possibly muted by focus); `base` is the series' own colour class. */
@@ -102,11 +164,20 @@ function seriesOf(c: ChartBlock, d: DataSet): { xs: string[]; series: Series[] }
   return { xs, series };
 }
 
+/** The class that dashes a line of a line chart, so its series are told apart without their colours; the first line stays solid. */
+const dashOf = (c: ChartBlock, j: number): string => (c.kind === 'line' && j > 0 ? ` ln${((j - 1) % 3) + 2}` : '');
+
 /** Renders a chart as a figure holding a wide and a narrow SVG (CSS shows one), a legend and a data table. */
 export interface ChartOpts {
   /** Content width in px of the figure's SVG when the chart sits in a grid cell; absent outside grids. */
   cellWidth?: number;
+  /** Width of the desktop drawing outside a grid cell. The figure scales it to its own width, and its text with it. */
+  width?: number;
 }
+
+/** The desktop drawing's width in the reading column, and across a dashboard's: close to each figure's own width, so text keeps its size. */
+const COLUMN_W = 640;
+export const DASH_W = 820;
 
 export function renderChart(c: ChartBlock, d: DataSet, uid: string, opts: ChartOpts = {}): string {
   if (c.kind === 'range') return renderRange(c, d, uid, opts);
@@ -117,10 +188,10 @@ export function renderChart(c: ChartBlock, d: DataSet, uid: string, opts: ChartO
   const hatched = hatchSet(c, xs);
   const legend =
     series.length > 1
-      ? `<div class="legend" aria-hidden="true">${series.map((s) => `<span><i class="${s.cls}"></i>${esc(s.name)}</span>`).join('')}${hatched.size ? '<span><i class="hatch-k"></i>estimate</span>' : ''}</div>`
+      ? `<div class="legend" aria-hidden="true">${series.map((s, j) => `<span><i class="${s.cls}${dashOf(c, j)}"></i>${esc(s.name)}</span>`).join('')}${hatched.size ? '<span><i class="hatch-k"></i>estimate</span>' : ''}</div>`
       : '';
   const label = plain(c.title ?? `${c.kind} chart of ${c.y.join(', ')}`);
-  currentFormat = fmtNum;
+  currentFormat = valueFormat(series.flatMap((x) => x.values).filter((v): v is number => v !== null));
   const marks = resolveMarks(c, xs);
   const desc = describe(c, xs, series, marks) + (hatched.size ? ` Striped (estimate): ${[...hatched].map((i) => xs[i]).join(', ')}.` : '');
   const table = dataTable(c, xs, series, marks);
@@ -131,7 +202,7 @@ export function renderChart(c: ChartBlock, d: DataSet, uid: string, opts: ChartO
   // In a grid cell the desktop drawing is made at the cell's own width (CSS shows it from 720px up).
   const wide = cw
     ? `<div class="chart-wide chart-cell">${svg(c, xs, series, cw, `${uid}c`, label, desc, marks, focusX)}</div>`
-    : `<div class="chart-wide">${svg(c, xs, series, 640, `${uid}w`, label, desc, marks, focusX)}</div>`;
+    : `<div class="chart-wide">${svg(c, xs, series, opts.width ?? COLUMN_W, `${uid}w`, label, desc, marks, focusX)}</div>`;
   const narrow = svg(c, xs, series, 360, `${uid}n`, label, desc, marks, focusX);
   currentFormat = fmtNum;
   return `<figure class="viz chart-fig">${title}${legend}${wide}<div class="chart-narrow">${narrow}</div>${table}</figure>`;
@@ -154,7 +225,6 @@ function barList(c: ChartBlock, xs: string[], series: Series[]): string | null {
   if (vals.some((v) => v === null || v < 0)) return null;
   const max = maxOf(vals as number[]);
   const on = focusIndex(c, xs);
-  currentFormat = fmtNum;
   const rows = xs.map((x, i) => {
     const w = max > 0 ? +((vals[i]! / max) * 100).toFixed(1) : 0;
     return `<div class="bl${i === on ? ' on' : ''}"><span class="bl-l">${esc(x)}</span><span class="bl-b" style="--w:${w}%"></span><span class="bl-v">${esc(withUnit(vals[i]!, c.unit))}</span></div>`;
@@ -271,21 +341,9 @@ function svg(
   }
   const pin = pinnedRange(c, lo, hi);
   ({ lo, hi } = pin);
-  const ticks = niceTicks(lo, hi, narrow ? 3 : 5);
-  currentFormat = scaleFormat(Math.max(Math.abs(ticks[0]), Math.abs(ticks[ticks.length - 1])));
-  if (!pin.min) lo = ticks[0];
-  else
-    ticks.splice(
-      0,
-      ticks.findIndex((t) => t >= lo),
-    );
-  if (!pin.max) hi = ticks[ticks.length - 1];
-  let tickLabels = ticks.map((t) => withUnit(t, c.unit));
-  // A compact format ("1M") can print several ticks of a narrow range identically: spell them out.
-  if (new Set(tickLabels).size < tickLabels.length) {
-    currentFormat = fmtNum;
-    tickLabels = ticks.map((t) => withUnit(t, c.unit));
-  }
+  const axis = numberAxis(lo, hi, narrow, pin, c.unit);
+  const { ticks, tickLabels } = axis;
+  ({ lo, hi } = axis);
   const valueW = Math.max(...tickLabels.map((t) => textWidth(t, FONT)));
   const out: string[] = [];
   const titleId = `${uid}-t`;
@@ -378,8 +436,9 @@ function svg(
         }
       });
       if (showVals && stacked && (mode !== 'end' || i === xs.length - 1)) {
+        const net = netTotal(series.map((s) => s.values[i] ?? 0));
         out.push(
-          `<text class="val" x="${clearOfRule(sx(acc), withUnit(acc + accN, c.unit), 1).toFixed(1)}" y="${(y0 + barH / 2 + 4).toFixed(1)}">${esc(withUnit(acc + accN, c.unit))}</text>`,
+          `<text class="val" x="${clearOfRule(sx(Math.min(Math.max(acc, lo), hi)), withUnit(net, c.unit), 1).toFixed(1)}" y="${(y0 + barH / 2 + 4).toFixed(1)}">${esc(withUnit(net, c.unit))}</text>`,
         );
       }
     });
@@ -400,10 +459,11 @@ function svg(
   const L = valueW + 12;
   const endLabels = c.kind !== 'bar' && series.length > 1 && series.length <= 4 && !narrow;
   const lastOf = (s: Series): number | null => [...s.values].toReversed().find((v) => v !== null) ?? null;
-  // labels=end prints "name value" at the line ends, so its column is measured with the value (bare labels keep v0.3's).
+  // `labels` and labels=end print "name value" at the line ends, so the column is measured with the value.
+  const endValues = c.labels && mode !== 'all';
   const endLabelW = !endLabels
     ? 0
-    : mode === 'end'
+    : endValues
       ? maxOf(series.map((s) => textWidth(`${s.name} ${lastOf(s) === null ? '' : withUnit(lastOf(s)!, c.unit)}`, FONT) * FS)) + 22
       : maxOf(series.map((s) => textWidth(s.name, FONT))) + 22;
   // labels=end reserves the last-value column even on a stack (each series' own last value); labels=all labels in place.
@@ -480,10 +540,10 @@ function svg(
         const top = !stacked || j === lastIdx(series, i, v >= 0);
         segs.push({ i, j, v, a, b, x0, top, gap: stacked && !top ? 2 : 0 });
       });
-      stackTop[i] = acc;
+      stackTop[i] = Math.min(Math.max(acc, lo), hi);
     });
   }
-  const totals = xs.map((_, i) => series.reduce((a, s) => a + (s.values[i] ?? 0), 0));
+  const totals = xs.map((_, i) => netTotal(series.map((s) => s.values[i] ?? 0)));
   // Value labels by default when every label fits over its own bar.
   // A stack prints its total the same way (D79), when the total is the height of the stack: every value positive, no
   // empty category and no pinned axis. Mixed signs net out and are printed only when the writer asks with `labels`.
@@ -527,8 +587,11 @@ function svg(
     const put = (text: string, x: number, y: number, dir: 1 | -1) => {
       const w = textWidth(text, FONT) * FS;
       let step = 0;
+      // The target's rule runs the width of the plot, so a label it would strike through is lifted as from another label.
+      const ruleY = c.target ? sy(c.target.value) : NaN;
       const clashes = (yy: number) =>
-        placed.filter((p) => x - w / 2 - 2 < p.x1 && p.x0 < x + w / 2 + 2 && yy - 12 < p.y1 && p.y0 < yy + 3).length;
+        placed.filter((p) => x - w / 2 - 2 < p.x1 && p.x0 < x + w / 2 + 2 && yy - 12 < p.y1 && p.y0 < yy + 3).length +
+        (yy - 13 < ruleY && ruleY < yy + 4 ? 1 : 0);
       while (step < 5 && clashes(y + dir * 14 * step)) step++;
       if (step === 5) step = [0, 1, 2, 3, 4].reduce((best, k) => (clashes(y + dir * 14 * k) < clashes(y + dir * 14 * best) ? k : best), 0);
       const yy = y + dir * 14 * step;
@@ -609,9 +672,18 @@ function svg(
     const step = pw / Math.max(n - 1, 1);
     cx = (i) => (n === 1 ? L + pw / 2 : L + step * i);
     const cum = xs.map(() => 0);
+    // A pinned range the data runs past: the shapes are cut at the plot's edges, as bars are, with room for a dot on the edge (D95).
+    // `overflow: visible` on the drawing would otherwise let a line run over the rest of the page.
+    const cut = dataLo < lo || dataHi > hi;
+    const clipId = `${uid}-c`;
+    if (cut)
+      out.push(
+        `<clipPath id="${clipId}"><rect x="${(L - 5).toFixed(1)}" y="${T - 5}" width="${(pw + 10).toFixed(1)}" height="${H - B - T + 10}"/></clipPath><g clip-path="url(#${clipId})">`,
+      );
+    const inPlot = (y: number): number => Math.min(Math.max(y, T), H - B);
     const ends: { y: number; name: string; cls: string; v: number }[] = [];
     const allPts: { i: number; x: number; y: number; v: number }[] = [];
-    series.forEach((s) => {
+    series.forEach((s, j) => {
       const pts: [number, number, number][] = [];
       const basePts: [number, number][] = [];
       s.values.forEach((v, i) => {
@@ -631,7 +703,7 @@ function svg(
           .join(' ');
         out.push(`<polygon class="${s.cls} area" fill="currentColor" points="${line} ${back}"/>`);
       }
-      out.push(`<polyline class="${s.cls} line" fill="none" stroke="currentColor" points="${line}"/>`);
+      out.push(`<polyline class="${s.cls} line${dashOf(c, j)}" fill="none" stroke="currentColor" points="${line}"/>`);
       if (n <= 16 && c.kind === 'line') {
         for (const [px, py] of pts.slice(0, -1))
           out.push(`<circle class="${s.cls} pt" cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="3" fill="currentColor"/>`);
@@ -643,29 +715,27 @@ function svg(
           `<circle class="hit" cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="9"><title>${esc(`${xs[i]} · ${s.name}: ${withUnit(s.values[i]!, c.unit)}`)}</title></circle>`,
         );
       }
-      ends.push({ y: ey, name: s.name, cls: s.cls, v: s.values[ei]! });
+      ends.push({ y: inPlot(ey), name: s.name, cls: s.cls, v: s.values[ei]! });
       if (mode === 'all') for (const [px, py, i] of pts) allPts.push({ i, x: px, y: py, v: s.values[i]! });
     });
+    if (cut) out.push('</g>');
     const spread = () => {
       ends.sort((a, b) => a.y - b.y);
       for (let i = 1; i < ends.length; i++) if (ends[i].y - ends[i - 1].y < 15) ends[i].y = ends[i - 1].y + 15;
       const over = ends.length ? ends[ends.length - 1].y - (H - B) : 0;
       if (over > 0) ends.forEach((e) => (e.y -= over));
     };
+    spread();
     if (endLabels) {
-      spread();
       for (const e of ends) {
         const x = W - R + 10;
         out.push(`<rect class="${e.cls}" fill="currentColor" x="${x}" y="${(e.y - 4).toFixed(1)}" width="8" height="8" rx="2"/>`);
         out.push(
-          `<text class="end" x="${x + 12}" y="${(e.y + 4).toFixed(1)}">${esc(e.name)}${c.labels && mode !== 'all' ? ` ${esc(withUnit(e.v, c.unit))}` : ''}</text>`,
+          `<text class="end" x="${x + 12}" y="${(e.y + 4).toFixed(1)}">${esc(e.name)}${endValues ? ` ${esc(withUnit(e.v, c.unit))}` : ''}</text>`,
         );
       }
-    } else if (mode === 'end') {
-      // labels=end: each series' last value beside its end point, nudged apart so two never touch.
-      spread();
-      for (const e of ends) out.push(valText(withUnit(e.v, c.unit), W - R + 8, e.y + 4, 'start'));
-    } else if (c.labels && !stacked && mode !== 'all') {
+    } else if (mode === 'end' || (c.labels && !stacked && mode !== 'all')) {
+      // labels, labels=end: each series' last value beside its end point, nudged apart so two never touch.
       for (const e of ends) out.push(valText(withUnit(e.v, c.unit), W - R + 8, e.y + 4, 'start'));
     }
     if (mode === 'all') {
@@ -673,27 +743,20 @@ function svg(
       for (let i = 0; i < n; i++) {
         const here = allPts.filter((p) => p.i === i).toSorted((a, b) => a.y - b.y);
         const anchor = n > 1 && i === 0 ? 'start' : n > 1 && i === n - 1 ? 'end' : 'middle';
-        here.forEach((p, k) => {
-          const y = k === 0 ? Math.max(p.y - 9, 12) : Math.min(p.y + 17, H - B - 2);
-          out.push(valText(withUnit(p.v, c.unit), p.x, y, anchor));
-        });
+        const ys = here.map((p, k) => Math.min(Math.max(k === 0 ? p.y - 9 : p.y + 17, 12), H - B - 2));
+        // Points past a pinned end are all held at the same edge, so their values are stacked there.
+        if (cut) {
+          for (let k = 1; k < ys.length; k++) ys[k] = Math.max(ys[k], ys[k - 1] + 13);
+          for (let k = ys.length - 1, top = H - B - 2; k >= 0; k--, top -= 13) ys[k] = Math.min(ys[k], top);
+        }
+        here.forEach((p, k) => out.push(valText(withUnit(p.v, c.unit), p.x, ys[k], anchor)));
       }
     }
     // Req 3.5: a stacked area prints its total at the last x, above the top edge.
     if (c.labels && stacked && mode === undefined) {
       const last = n - 1;
-      const topY = sy(totals[last] + 0) - 8;
-      out.push(
-        valText(
-          withUnit(
-            series.reduce((a, s) => a + (s.values[last] ?? 0), 0),
-            c.unit,
-          ),
-          cx(last),
-          topY,
-          'end',
-        ),
-      );
+      const topY = inPlot(sy(totals[last])) - 8;
+      out.push(valText(withUnit(totals[last], c.unit), cx(last), topY, 'end'));
     }
   }
   if (c.target) {
@@ -717,8 +780,10 @@ function svg(
       for (let x = tl.x; x - tw >= L; x -= 6) {
         const box: Box = { x0: x - tw - 2, x1: x + 2, y0: y + dy - 13, y1: y + dy + 4 };
         if (box.y0 < 0 || box.y1 > H - B) continue;
-        const cost = tl.x - x + pen;
-        if (cost >= best.cost) break;
+        // Over a bar the label is legible only by its outline, so a spot clear of the bars is worth a move.
+        const overBar = segs.some((s) => box.x0 < s.x0 + bw && s.x0 < box.x1 && box.y0 < sy(s.a) && sy(s.b) < box.y1);
+        const cost = tl.x - x + pen + (overBar ? 400 : 0);
+        if (cost >= best.cost) continue;
         const hitsVal = valBoxes.some((v) => box.x0 < v.x1 && v.x0 < box.x1 && box.y0 < v.y1 && v.y0 < box.y1);
         const hitsRule = flags ? flags.rules.some((r) => r > box.x0 && r < box.x1) : false;
         if (!hitsVal && !hitsRule) best = { x, y: y + dy, cost };
@@ -1077,28 +1142,30 @@ interface RangeAxis {
   lo: number;
   hi: number;
   /** Whether `lo` and `hi` are the page's `min=` and `max=` (never on a date axis); an end that is not keeps its tick. */
-  pinMin: boolean;
-  pinMax: boolean;
+  pin: { min: boolean; max: boolean };
   long: (v: number) => string;
 }
 type RangeTarget = { v: number; label: string } | null;
 
-/** Shown when nothing in a range chart can be drawn: the data as a plain table, as other charts do on bad input. */
 /** A chart's data as a table in a box that scrolls sideways, so it takes focus and has a name (WCAG 2.1.1). */
 const dataBox = (head: string, body: string) =>
   `<div class="scroll" tabindex="0" role="region" aria-label="Chart data"><table>${head}${body}</table></div>`;
 const dataDetails = (head: string, body: string) => `<details class="data"><summary>Data</summary>${dataBox(head, body)}</details>`;
 
+/** The head and body of a range chart's data; `cls` goes on every column but the first. */
+function rangeRows(d: DataSet, cols: number[], cls = ''): [head: string, body: string] {
+  const cell = (r: string[], i: number, k: number) =>
+    k === 0 ? `<th scope="row">${esc(r[i] ?? '')}</th>` : `<td${cls}>${esc(r[i] ?? '')}</td>`;
+  return [
+    `<tr>${cols.map((i, k) => `<th scope="col"${k === 0 ? '' : cls}>${esc(d.columns[i])}</th>`).join('')}</tr>`,
+    d.rows.map((r) => `<tr>${cols.map((i, k) => cell(r, i, k)).join('')}</tr>`).join(''),
+  ];
+}
+
+/** Shown when nothing in a range chart can be drawn: the data as a plain table, as other charts do on bad input. */
 function rangeFallback(c: ChartBlock, d: DataSet, cols: number[]): string {
   const title = c.title ? `<figcaption>${inline(c.title)}</figcaption>` : '';
-  const head = `<tr>${cols.map((i) => `<th scope="col">${esc(d.columns[i])}</th>`).join('')}</tr>`;
-  const body = d.rows
-    .map(
-      (r) =>
-        `<tr>${cols.map((i, k) => (k === 0 ? `<th scope="row">${esc(r[i] ?? '')}</th>` : `<td>${esc(r[i] ?? '')}</td>`)).join('')}</tr>`,
-    )
-    .join('');
-  return `<figure class="viz chart-fig rg-fallback">${title}${dataBox(head, body)}</figure>`;
+  return `<figure class="viz chart-fig rg-fallback">${title}${dataBox(...rangeRows(d, cols))}</figure>`;
 }
 
 /**
@@ -1138,14 +1205,14 @@ function renderRange(c: ChartBlock, d: DataSet, uid: string, opts: ChartOpts): s
   const all = [...rows.flatMap((r) => (r.at === null ? [r.a, r.b] : [r.a, r.b, r.at])), ...bands, ...(target ? [target.v] : [])];
   let lo = minOf(all);
   let hi = maxOf(all);
-  currentFormat = fmtNum;
+  currentFormat = valueFormat(all);
   let axis: RangeAxis;
   if (dates) {
     const pad = Math.max(1, (hi - lo) * 0.03);
-    axis = { dates, lo: lo - pad, hi: hi + pad, pinMin: false, pinMax: false, long: (v) => fmtDay(v, true) };
+    axis = { dates, lo: lo - pad, hi: hi + pad, pin: { min: false, max: false }, long: (v) => fmtDay(v, true) };
   } else {
     const pin = pinnedRange(c, lo, hi);
-    axis = { dates, lo: pin.lo, hi: pin.hi, pinMin: pin.min, pinMax: pin.max, long: (v) => withUnit(v, c.unit) };
+    axis = { dates, lo: pin.lo, hi: pin.hi, pin, long: (v) => withUnit(v, c.unit) };
   }
   const label = plain(c.title ?? `Range chart of ${c.from} to ${c.to}`);
   const desc = describeRange(c, rows, axis, target, bands);
@@ -1154,19 +1221,12 @@ function renderRange(c: ChartBlock, d: DataSet, uid: string, opts: ChartOpts): s
       ? `<div class="legend" aria-hidden="true"><span><i class="c1"></i>${esc(c.from!)} – ${esc(c.to!)}</span><span><i class="rg-at-k"></i>${esc(c.at!)}</span></div>`
       : '';
   const title = c.title ? `<figcaption>${inline(c.title)}</figcaption>` : '';
-  const head = `<tr>${cols.map((i) => `<th scope="col"${i === 0 ? '' : ' class="n"'}>${esc(d.columns[i])}</th>`).join('')}</tr>`;
-  const body = d.rows
-    .map(
-      (r) =>
-        `<tr>${cols.map((i, k) => (k === 0 ? `<th scope="row">${esc(r[i] ?? '')}</th>` : `<td class="n">${esc(r[i] ?? '')}</td>`)).join('')}</tr>`,
-    )
-    .join('');
-  const table = dataDetails(head, body);
+  const table = dataDetails(...rangeRows(d, cols, ' class="n"'));
   const cw = opts.cellWidth && opts.cellWidth > 0 ? Math.round(opts.cellWidth) : 0;
   const draw = (W: number, id: string) => rangeSvg(c, rows, axis, target, bands, W, id, label, desc);
   const wide = cw
     ? `<div class="chart-wide chart-cell">${draw(cw, `${uid}c`)}</div>`
-    : `<div class="chart-wide">${draw(640, `${uid}w`)}</div>`;
+    : `<div class="chart-wide">${draw(opts.width ?? COLUMN_W, `${uid}w`)}</div>`;
   const narrow = draw(360, `${uid}n`);
   currentFormat = fmtNum;
   return `<figure class="viz chart-fig">${title}${legend}${wide}<div class="chart-narrow">${narrow}</div>${table}</figure>`;
@@ -1235,20 +1295,12 @@ function rangeSvg(
     ticks = pick.ticks;
     tickLabels = pick.labels;
   } else {
-    ticks = niceTicks(lo, hi, narrow ? 3 : 5);
-    currentFormat = scaleFormat(Math.max(Math.abs(ticks[0]), Math.abs(ticks[ticks.length - 1])));
-    if (!axis.pinMin) lo = ticks[0];
-    else ticks = ticks.filter((t) => t >= lo - 1e-9);
-    if (!axis.pinMax) hi = ticks[ticks.length - 1];
-    else ticks = ticks.filter((t) => t <= hi + 1e-9);
-    tickLabels = ticks.map((t) => withUnit(t, c.unit));
-    if (new Set(tickLabels).size < tickLabels.length) {
-      currentFormat = fmtNum;
-      tickLabels = ticks.map((t) => withUnit(t, c.unit));
-    }
+    ({ ticks, tickLabels, lo, hi } = numberAxis(lo, hi, narrow, axis.pin, c.unit));
   }
   if (!(hi > lo)) hi = lo + 1;
   const sx = (v: number) => L + ((Math.min(Math.max(v, lo), hi) - lo) / (hi - lo)) * pw;
+  /** Whether `v` is on the axis: what lies wholly past a pinned end is not drawn at it (D95); the table still lists it. */
+  const shown = (v: number): boolean => v >= lo && v <= hi;
   const fmt = (v: number) => (axis.dates ? fmtDay(v) : withUnit(v, c.unit));
   // Threshold and target labels share a strip above the rows, stacked in lanes so that none touches another.
   interface Ann {
@@ -1260,7 +1312,7 @@ function rangeSvg(
   }
   const anns: Ann[] = [];
   const items = [
-    ...bands.map((v) => ({ v, text: fmt(v), cls: 'rg-band-l' })),
+    ...bands.filter(shown).map((v) => ({ v, text: fmt(v), cls: 'rg-band-l' })),
     ...(target ? [{ v: target.v, text: target.label || fmt(target.v), cls: 'target-l' }] : []),
   ];
   for (const a of items.toSorted((p, q) => p.v - q.v)) {
@@ -1293,7 +1345,7 @@ function rangeSvg(
     const tx = anchor === 'start' ? 1 : anchor === 'end' ? W - 1 : x;
     out.push(`<text class="tick" x="${tx.toFixed(1)}" y="${H - 8}" text-anchor="${anchor}">${esc(tickLabels[k])}</text>`);
   });
-  for (const v of bands) {
+  for (const v of bands.filter(shown)) {
     const x = sx(v).toFixed(1);
     out.push(`<line class="rg-band" x1="${x}" x2="${x}" y1="${T - 4}" y2="${H - B}"/>`);
   }
@@ -1309,10 +1361,11 @@ function rangeSvg(
     const w = Math.max(sx(r.b) - x0, 3);
     const cls = focusRow >= 0 && focusRow !== k ? 'cm' : 'c1';
     const tip = `${r.label}: ${axis.long(r.a)} to ${axis.long(r.b)}${r.at === null ? '' : `; ${c.at} ${axis.long(r.at)}`}`;
-    out.push(
-      `<rect class="rg-bar ${cls}" fill="currentColor" x="${x0.toFixed(1)}" y="${by.toFixed(1)}" width="${w.toFixed(1)}" height="${barH}" rx="3"><title>${esc(tip)}</title></rect>`,
-    );
-    if (r.at !== null)
+    if (r.b >= lo && r.a <= hi)
+      out.push(
+        `<rect class="rg-bar ${cls}" fill="currentColor" x="${x0.toFixed(1)}" y="${by.toFixed(1)}" width="${w.toFixed(1)}" height="${barH}" rx="3"><title>${esc(tip)}</title></rect>`,
+      );
+    if (r.at !== null && shown(r.at))
       out.push(
         `<circle class="rg-at" cx="${sx(r.at).toFixed(1)}" cy="${(by + barH / 2).toFixed(1)}" r="${narrow ? 4.5 : 5}"><title>${esc(`${r.label} · ${c.at}: ${axis.long(r.at)}`)}</title></circle>`,
       );
@@ -1439,7 +1492,7 @@ function renderDonut(c: ChartBlock, d: DataSet, uid: string): string {
   const total = values.reduce((a, v) => a + v, 0);
   const shares = donutShares(values);
   const arcs = donutArcs(values);
-  currentFormat = fmtNum;
+  currentFormat = valueFormat(values);
   const val = (v: number) => withUnit(v, c.unit);
   const pct = (s: number) => `${s.toFixed(1)}%`;
   const label = plain(c.title ?? `donut chart of ${c.y[0]}`);

@@ -1,0 +1,55 @@
+@title Search latency review
+@subtitle What moved in the fourth quarter, and what we do next
+@author Priya Nair, Search Platform
+@date 2026-12-14
+@palette slate
+@fonts modern
+
+Search is faster than it was in October, and the slowest tenth of requests improved most. One region still misses its target.
+
+kpi Median | 84 ms | -11 ms | good
+kpi Slowest 1% | 410 ms | -190 ms | good
+kpi Queries a day | 38M | +6% | neutral
+kpi Regions on target | 4 of 5 | one short | bad
+
+## Trend
+
+data latency = week,US East,Europe,Asia Pacific
+data latency += Oct 5,590,620,700
+data latency += Oct 19,560,600,710
+data latency += Nov 2,470,520,690
+data latency += Nov 16,430,470,660
+data latency += Nov 30,410,440,640
+data latency += Dec 14,400,410,630
+
+chart line latency title="Slowest 1% of requests" unit=ms target="450 target"
+
+## By region
+
+data regions = region,median ms,slowest 1% ms,status
+data regions += US East,78,400,On track
+data regions += US West,80,405,On track
+data regions += Europe,86,410,On track
+data regions += South America,97,440,On track
+data regions += Asia Pacific,131,630,At risk
+
+table regions bar="slowest 1% ms"
+
+## Why Asia Pacific lags
+
+diagram path title="Where an Asia Pacific query goes"
+path: app "Search box" user
+path: edge "Singapore edge" svc
+path: index "US East index" db "no local copy" focus
+path: rank "Ranking" svc
+path: app -> edge
+path: edge -> index : 180 ms round trip
+path: index -> rank
+
+! **The fix is a copy, not tuning.** Every query from the region crosses the Pacific once. A local index removes that trip.
+
+## Next steps
+
+step Build the Singapore index | Jan 16 | Priya Nair
+step Send 5% of regional traffic to it | Jan 23 | Tom Adeyemi
+step Move the rest and retire the long route | Feb 6 | Tom Adeyemi
