@@ -92,7 +92,10 @@ const build = (src: string, dest: string) =>
  * `data x < file` it holds still resolves.
  */
 function buildPage(src: string, dest: string, rel: string): void {
-  if (dirname(rel) !== 'article') return void build(src, dest);
+  if (dirname(rel) !== 'article') {
+    build(src, dest);
+    return;
+  }
   const tmp = `${src}.canonical.lede`;
   writeFileSync(tmp, `@canonical https://ledelang.dev/gallery/${basename(rel)}\n${readFileSync(src, 'utf8')}`);
   try {

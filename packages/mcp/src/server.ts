@@ -295,8 +295,14 @@ async function main(argv: string[]): Promise<void> {
   let root: Root = null;
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
-    if (a === '--help' || a === '-h') return void process.stdout.write(HELP);
-    if (a === '--version' || a === '-v') return void process.stdout.write(`${version}\n`);
+    if (a === '--help' || a === '-h') {
+      process.stdout.write(HELP);
+      return;
+    }
+    if (a === '--version' || a === '-v') {
+      process.stdout.write(`${version}\n`);
+      return;
+    }
     if (a === '--root' || a.startsWith('--root=')) {
       const dir = a === '--root' ? argv[++i] : a.slice('--root='.length);
       if (!dir) throw new Error('--root needs a directory');
