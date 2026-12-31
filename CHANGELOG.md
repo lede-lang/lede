@@ -1,5 +1,11 @@
 # Changelog
 
+## <small>0.2.26 (2026-12-31)</small>
+
+* build(deps): Bump domutils from 4.0.2 to 4.1.2 (#74) ([673ec8c](https://github.com/lede-lang/lede/commit/673ec8c)), closes [#74](https://github.com/lede-lang/lede/issues/74)
+* build(deps): Bump the runtime group with 2 updates (#78) ([8e608fc](https://github.com/lede-lang/lede/commit/8e608fc)), closes [#78](https://github.com/lede-lang/lede/issues/78)
+* ci(deps): Bump the actions group with 3 updates (#76) ([9651966](https://github.com/lede-lang/lede/commit/9651966)), closes [#76](https://github.com/lede-lang/lede/issues/76)
+
 ## <small>0.2.25 (2026-12-24)</small>
 
 * build(deps): Bump es-toolkit from 1.52.0 to 1.54.0 (#72) ([81be22b](https://github.com/lede-lang/lede/commit/81be22b)), closes [#72](https://github.com/lede-lang/lede/issues/72)
