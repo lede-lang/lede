@@ -1,5 +1,10 @@
 # Changelog
 
+## <small>0.2.28 (2026-12-31)</small>
+
+* build(deps): Bump js-yaml from 4.3.2 to 4.3.3 (#80) ([8fb07c5](https://github.com/lede-lang/lede/commit/8fb07c5)), closes [#80](https://github.com/lede-lang/lede/issues/80)
+* build(deps-dev): Bump the dev-tooling group with 3 updates (#77) ([3463482](https://github.com/lede-lang/lede/commit/3463482)), closes [#77](https://github.com/lede-lang/lede/issues/77)
+
 ## <small>0.2.27 (2026-12-31)</small>
 
 * refactor: return the same way on every path of a function (#79) ([68a1c5c](https://github.com/lede-lang/lede/commit/68a1c5c)), closes [#79](https://github.com/lede-lang/lede/issues/79)
