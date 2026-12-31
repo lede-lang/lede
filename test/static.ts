@@ -28,9 +28,15 @@ export async function serveStatic(dir: string, routes: Record<string, string> = 
       res.writeHead(status, { 'content-type': type, 'cache-control': 'no-store' });
       res.end(body);
     };
-    if (Object.hasOwn(routes, path)) return send(200, routes[path], TYPES[extname(path)] ?? 'text/html; charset=utf-8');
+    if (Object.hasOwn(routes, path)) {
+      send(200, routes[path], TYPES[extname(path)] ?? 'text/html; charset=utf-8');
+      return;
+    }
     const file = normalize(join(dir, path));
-    if (!file.startsWith(dir.endsWith(sep) ? dir : dir + sep)) return send(403, 'outside the served directory');
+    if (!file.startsWith(dir.endsWith(sep) ? dir : dir + sep)) {
+      send(403, 'outside the served directory');
+      return;
+    }
     readFile(file).then(
       (body) => send(200, body, TYPES[extname(file)] ?? 'application/octet-stream'),
       () => send(404, 'not found'),

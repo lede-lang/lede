@@ -1146,7 +1146,7 @@ export class LedeParser {
       case 'diagram':
         return this.diagramDecl(rest, col);
     }
-    this.diag('error', 'unknown-keyword', `unknown keyword ${kw}`, L, lead + 1);
+    return this.diag('error', 'unknown-keyword', `unknown keyword ${kw}`, L, lead + 1);
   }
 
   /**
@@ -2727,7 +2727,7 @@ export class LedeParser {
     if (this.clash('decision', name, col, true).length > 0) return;
     const block: DecisionBlock = { type: 'decision', name, text, status, by, options: [], questions: [], roles: [], line: L };
     this.decisions.set(name, block);
-    this.emit(block);
+    return this.emit(block);
   }
 
   /** Applies a `NAME:` line to the decision. True when it added an option, a question or a role; false when it was rejected. */

@@ -278,7 +278,10 @@ test('budgets.json: every file has an entry, a reserved entry has no file, the h
 
 test('the Reference files section sits after Setup and before Publishing as a Claude Artifact', (t) => {
   const skill = read(SKILL);
-  if (referenceTable(skill) === null) return t.skip('SKILL.md has no "## Reference files" section yet (wave B, after the D67 verdict)');
+  if (referenceTable(skill) === null) {
+    t.skip('SKILL.md has no "## Reference files" section yet (wave B, after the D67 verdict)');
+    return;
+  }
   const order = headingOrder(skill);
   const want = ['## Setup', '## Reference files', '## Publishing as a Claude Artifact'];
   assert.deepEqual(
@@ -290,7 +293,10 @@ test('the Reference files section sits after Setup and before Publishing as a Cl
 
 test('the table names exactly the files in the folder, each row has three cells and a reference/<file> in the first', (t) => {
   const table = referenceTable(read(SKILL));
-  if (table === null) return t.skip('SKILL.md has no "## Reference files" section yet; the folder may hold files the table does not name');
+  if (table === null) {
+    t.skip('SKILL.md has no "## Reference files" section yet; the folder may hold files the table does not name');
+    return;
+  }
   assert.deepEqual([table.header[0], table.header.length, table.header[2]], ['File', 3, 'Tokens']);
   for (const row of table.rows) assert.equal(row.length, 3, `a row with ${row.length} cells: ${row.join(' | ')}`);
   const named = table.rows.map(
@@ -301,7 +307,10 @@ test('the table names exactly the files in the folder, each row has three cells 
 
 test("each Tokens cell is within 10 of the file's recorded count", (t) => {
   const table = referenceTable(read(SKILL));
-  if (table === null) return t.skip('SKILL.md has no "## Reference files" section yet');
+  if (table === null) {
+    t.skip('SKILL.md has no "## Reference files" section yet');
+    return;
+  }
   const budgets = parseBudgets(read(join(REFERENCE, 'budgets.json')));
   const skipped: string[] = [];
   for (const row of table.rows) {
@@ -320,7 +329,10 @@ test("each Tokens cell is within 10 of the file's recorded count", (t) => {
 
 test('no trigger phrase holds a word from the fixed list or one of the nine keywords', (t) => {
   const table = referenceTable(read(SKILL));
-  if (table === null) return t.skip('SKILL.md has no "## Reference files" section yet');
+  if (table === null) {
+    t.skip('SKILL.md has no "## Reference files" section yet');
+    return;
+  }
   for (const row of table.rows) assert.deepEqual(forbiddenIn(row[1] ?? ''), [], row[0]);
 });
 
@@ -358,7 +370,10 @@ test('the Artifact section and Pages the reader changes name real flags; the sec
 });
 
 test('shell.md teaches the nine words, each with a line in its example page, and says never by default', (t) => {
-  if (!mdFiles.includes('shell.md')) return t.skip('there is no reference/shell.md in this checkout');
+  if (!mdFiles.includes('shell.md')) {
+    t.skip('there is no reference/shell.md in this checkout');
+    return;
+  }
   const text = read(join(REFERENCE, 'shell.md'));
   const teaches = teachesOf(text) ?? assert.fail('no teaches comment');
   assert.deepEqual(teaches, ['ask', 'choose', 'confirm', 'param', 'toggle', 'bucket', 'template', 'preset', 'export']);
@@ -393,7 +408,10 @@ test('C-lede-0.N.md (N >= 6) begins with the bytes of C-lede-0.5.md and holds th
     .filter((n): n is string => n !== undefined && Number(n) >= 6)
     .map(Number)
     .toSorted((a, b) => a - b);
-  if (numbers.length === 0) return t.skip('there is no bench/prompts/C-lede-0.6.md yet (wave B writes it after the D67 verdict)');
+  if (numbers.length === 0) {
+    t.skip('there is no bench/prompts/C-lede-0.6.md yet (wave B writes it after the D67 verdict)');
+    return;
+  }
   const base = readFileSync(join(PROMPTS, 'C-lede-0.5.md'));
   const current = Object.fromEntries(mdFiles.map((f) => [f, read(join(REFERENCE, f))]));
   for (const n of numbers)
