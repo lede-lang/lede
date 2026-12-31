@@ -1,5 +1,9 @@
 # Changelog
 
+## <small>0.2.27 (2026-12-31)</small>
+
+* refactor: return the same way on every path of a function (#79) ([68a1c5c](https://github.com/lede-lang/lede/commit/68a1c5c)), closes [#79](https://github.com/lede-lang/lede/issues/79)
+
 ## <small>0.2.26 (2026-12-31)</small>
 
 * build(deps): Bump domutils from 4.0.2 to 4.1.2 (#74) ([673ec8c](https://github.com/lede-lang/lede/commit/673ec8c)), closes [#74](https://github.com/lede-lang/lede/issues/74)
