@@ -29,9 +29,9 @@
     "@types/node": "^22.20.8",
     "conventional-changelog-conventionalcommits": "^9.3.1",
     "esbuild": "0.28.2",
-    "oxfmt": "^0.83.0",
-    "oxlint": "^1.98.0",
-    "oxlint-tsgolint": "^7.0.2009",
+    "oxfmt": "^0.84.0",
+    "oxlint": "^1.99.0",
+    "oxlint-tsgolint": "^7.1.2000",
     "semantic-release": "^25.0.9",
     "semantic-release-unsquash": "^0.4.0",
     "typescript": "^5.9.3"
