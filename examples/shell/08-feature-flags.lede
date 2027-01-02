@@ -1,0 +1,179 @@
+@title Feature flag review: flags.yaml, 14 flags
+@subtitle Proposed change set for the 2026-10-22 release, with the dependency check running as you edit
+@author Claude, Platform
+@date 2026-10-19
+@width wide
+
+! The switches show the proposed state. Flip one and the page warns when a flag it needs is off. Copy the block at the bottom back to the agent.
+
+## Summary
+
+These numbers are for the proposal as written; the switches below do not change them.
+
+kpi Flags | 14 | 6 areas | neutral
+kpi Enabled today | 8 | of 14 | neutral
+kpi Enabled after | 12 | +4 flags | good
+kpi Dependency warnings | 0 | in this change set | good
+
+!! One flag you may be tempted to enable, ai_assistant, would fail its dependency check: platform_audit_log is off. The proposal leaves it off.
+
+## Set the flags
+
+### Checkout
+
+toggle checkout_v2 on needs=payments_tokenization | `checkout_v2` (Dana)
+toggle checkout_express_pay on needs=checkout_v2,payments_tokenization | `checkout_express_pay` (Dana, was off)
+param checkout_express_pay_pct | Rollout of `checkout_express_pay`, percent (today 0) | 10 0 100 5
+toggle checkout_saved_cards on needs=payments_tokenization | `checkout_saved_cards` (Dana)
+param checkout_saved_cards_pct | Rollout of `checkout_saved_cards`, percent (today 60) | 100 0 100 5
+
+### Payments
+
+toggle payments_tokenization on | `payments_tokenization` (Ravi)
+toggle payments_3ds2 on needs=payments_tokenization | `payments_3ds2` (Ravi)
+
+### Search
+
+toggle search_typeahead on | `search_typeahead` (Mei)
+toggle search_embeddings on needs=platform_event_bus | `search_embeddings` (Mei, was off)
+param search_embeddings_pct | Rollout of `search_embeddings`, percent (today 0) | 100 0 100 5
+toggle search_semantic on needs=search_embeddings | `search_semantic` (Mei, was off)
+param search_semantic_pct | Rollout of `search_semantic`, percent (today 0) | 25 0 100 5
+
+### Billing
+
+toggle billing_invoices_v2 on | `billing_invoices_v2` (Omar)
+toggle billing_tax_eu on needs=billing_invoices_v2 | `billing_tax_eu` (Omar)
+toggle billing_usage_metering on needs=billing_invoices_v2,platform_event_bus | `billing_usage_metering` (Omar, was off)
+param billing_usage_metering_pct | Rollout of `billing_usage_metering`, percent (today 0) | 5 0 100 5
+
+### Platform
+
+toggle platform_event_bus on | `platform_event_bus` (Sofia)
+toggle platform_audit_log | `platform_audit_log` (Sofia)
+
+### Assistant
+
+toggle ai_assistant needs=search_semantic,platform_audit_log | `ai_assistant` (Jun)
+
+### Changed in this proposal
+
+table = flag,change,reason; checkout_express_pay,Off to On at 10%,Canary for the one-tap pay button and its prerequisites are already on; search_embeddings,Off to On at 100%,Index is backfilled and must be on before semantic search; search_semantic,Off to On at 25%,A quarter of traffic first and embeddings must go first; billing_usage_metering,Off to On at 5%,Pilot with the six metered customers; checkout_saved_cards,Rollout 60% to 100%,Error rate matched control for 7 days
+
+!! Enabling ai_assistant now would run it without an audit log. Enable platform_audit_log first (Sofia estimates 2 days), then ai_assistant.
+
+### Blast radius if a prerequisite is turned off
+
+data blast = prerequisite,dependents that break,count; payments_tokenization,"checkout_v2, checkout_express_pay, checkout_saved_cards, payments_3ds2",4
+data blast += platform_event_bus,"search_embeddings, billing_usage_metering",2
+data blast += billing_invoices_v2,"billing_tax_eu, billing_usage_metering",2
+data blast += search_embeddings,search_semantic,1
+data blast += checkout_v2,checkout_express_pay,1
+
+table blast sort=-count bar=count
+
+## Dependency graph
+
+An arrow points from a flag to the flag it requires. The blocked path is the one the dependency check rejects.
+
+diagram depgraph dir=LR title="Flag prerequisites after the proposed change"
+depgraph: payments_tokenization "payments_tokenization" svc "On" focus
+depgraph: checkout_v2 "checkout_v2" svc "On"
+depgraph: checkout_express_pay "checkout_express_pay" svc "Off to On 10%" focus
+depgraph: checkout_saved_cards "checkout_saved_cards" svc "60% to 100%"
+depgraph: payments_3ds2 "payments_3ds2" svc "On"
+depgraph: platform_event_bus "platform_event_bus" svc "On"
+depgraph: platform_audit_log "platform_audit_log" ext "Off"
+depgraph: search_embeddings "search_embeddings" svc "Off to On 100%" focus
+depgraph: search_semantic "search_semantic" svc "Off to On 25%" focus
+depgraph: billing_invoices_v2 "billing_invoices_v2" svc "On"
+depgraph: billing_tax_eu "billing_tax_eu" svc "On"
+depgraph: billing_usage_metering "billing_usage_metering" svc "Off to On 5%" focus
+depgraph: ai_assistant "ai_assistant" ext "Stays Off"
+depgraph: checkout_v2 -> payments_tokenization
+depgraph: checkout_express_pay -> checkout_v2, payments_tokenization
+depgraph: checkout_saved_cards -> payments_tokenization
+depgraph: payments_3ds2 -> payments_tokenization
+depgraph: search_embeddings -> platform_event_bus
+depgraph: search_semantic -> search_embeddings
+depgraph: billing_tax_eu -> billing_invoices_v2
+depgraph: billing_usage_metering -> billing_invoices_v2, platform_event_bus
+depgraph: ai_assistant -> search_semantic
+depgraph: ai_assistant -x- platform_audit_log : prereq off
+depgraph: group g_pay "Payments" payments_tokenization, payments_3ds2
+depgraph: group g_checkout "Checkout" checkout_v2, checkout_express_pay, checkout_saved_cards
+depgraph: group g_search "Search" search_embeddings, search_semantic
+depgraph: group g_billing "Billing" billing_invoices_v2, billing_tax_eu, billing_usage_metering
+depgraph: group g_platform "Platform" platform_event_bus, platform_audit_log
+depgraph: legend
+
+## Order of operations
+
+1. Deploy the config change with search_embeddings first, since search_semantic requires it.
+2. Raise checkout_saved_cards to 100%.
+3. Enable checkout_express_pay at 10% and watch the payment error rate for 24 hours.
+4. Enable billing_usage_metering at 5%.
+5. Move search_semantic to 25% once the embeddings index shows no lag.
+
+## Resulting flags.yaml
+
+A switch is written as `on` or `off`, which a YAML 1.1 parser reads as a boolean.
+
+template flags_yaml | flags.yaml after your changes
+```yaml
+checkout_v2:
+  enabled: {checkout_v2}
+  rollout: 100
+  requires: [payments_tokenization]
+checkout_express_pay:
+  enabled: {checkout_express_pay}
+  rollout: {checkout_express_pay_pct}
+  requires: [checkout_v2, payments_tokenization]
+checkout_saved_cards:
+  enabled: {checkout_saved_cards}
+  rollout: {checkout_saved_cards_pct}
+  requires: [payments_tokenization]
+payments_tokenization:
+  enabled: {payments_tokenization}
+  rollout: 100
+payments_3ds2:
+  enabled: {payments_3ds2}
+  rollout: 100
+  requires: [payments_tokenization]
+search_typeahead:
+  enabled: {search_typeahead}
+  rollout: 100
+search_embeddings:
+  enabled: {search_embeddings}
+  rollout: {search_embeddings_pct}
+  requires: [platform_event_bus]
+search_semantic:
+  enabled: {search_semantic}
+  rollout: {search_semantic_pct}
+  requires: [search_embeddings]
+billing_invoices_v2:
+  enabled: {billing_invoices_v2}
+  rollout: 100
+billing_tax_eu:
+  enabled: {billing_tax_eu}
+  rollout: 100
+  requires: [billing_invoices_v2]
+billing_usage_metering:
+  enabled: {billing_usage_metering}
+  rollout: {billing_usage_metering_pct}
+  requires: [billing_invoices_v2, platform_event_bus]
+platform_event_bus:
+  enabled: {platform_event_bus}
+  rollout: 100
+platform_audit_log:
+  enabled: {platform_audit_log}
+  rollout: 100
+ai_assistant:
+  enabled: {ai_assistant}
+  rollout: 100
+  requires: [search_semantic, platform_audit_log]
+```
+
+## Send it back
+
+export prompt

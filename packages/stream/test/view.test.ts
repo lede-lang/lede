@@ -407,6 +407,72 @@ browserTest('reset() empties the frame and starts a new stream', async (browser)
   }
 });
 
+browserTest('the contents bar arrives, and gains a line, without moving the text in view (D97)', async (browser) => {
+  const { ctx, page } = await openHost(browser, host!);
+  // The code keeps the page out of the prose layout, whose arrival moves text for reasons of its own; the list keeps the sections out of cards.
+  const words = 'This says enough to fill a few lines of a phone. '.repeat(12);
+  const section = (n: number) => ['', `## Section number ${n}`, '', words, '', '- one', '- two', '', words];
+  const lines = ['@title Long page', '', '```', 'npm test', '```', ...[1, 2, 3, 4, 5, 6].flatMap(section), ''].map((l) => `${l}\n`);
+  try {
+    // From the top of the page, where a browser anchors nothing, and scrolled down, where Chromium does and must not add to it.
+    for (const start of [0, 200]) {
+      const r = await page.evaluate(
+        async ({ src, y }) => {
+          const c = document.getElementById('c')!;
+          c.replaceChildren();
+          c.style.width = '360px';
+          const view = new (w().S.LedeStreamView)(c);
+          await view.ready;
+          const win = view.frame.contentWindow!;
+          const main = view.frame.contentDocument!.querySelector('main')!;
+          const height = () => main.querySelector('.bar')?.getBoundingClientRect().height ?? 0;
+          const frame = () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+          const text = () => main.querySelector('p')!.getBoundingClientRect().top;
+          const bars: number[] = [];
+          let moved = 0;
+          for (const line of src) {
+            const from = { bar: height(), top: main.querySelector('p') ? text() : null };
+            view.write(line);
+            await frame();
+            if (from.top !== null) moved = Math.max(moved, Math.abs(text() - from.top));
+            if (height() !== from.bar) bars.push(height());
+            if (win.scrollY < y && bars.length === 0) {
+              win.scrollTo(0, y);
+              await frame();
+            }
+          }
+          const last = text();
+          await view.end();
+          await frame();
+          return { bars, moved: Math.max(moved, Math.abs(text() - last)), scrolled: win.scrollY };
+        },
+        { src: lines, y: start },
+      );
+      assert.ok(r.bars.length >= 2, `the bar came and grew: ${r.bars.join(', ')} px`);
+      assert.ok(r.moved <= 1, `from ${start}: the text moved ${r.moved} px`);
+      assert.ok(r.scrolled > start, 'the frame scrolled to make room for the bar');
+    }
+    // Handed over in one go, before the frame has loaded or after, the page has never been seen: it opens at its top.
+    const tops = await page.evaluate(async (src) => {
+      const c = document.getElementById('c')!;
+      const out: number[] = [];
+      for (const early of [true, false]) {
+        c.replaceChildren();
+        const view = new (w().S.LedeStreamView)(c);
+        if (!early) await view.ready;
+        view.write(src);
+        await view.ready;
+        await view.end();
+        out.push(view.frame.contentDocument!.querySelectorAll('.bar').length, view.frame.contentWindow!.scrollY);
+      }
+      return out;
+    }, lines.join(''));
+    assert.deepEqual(tops, [1, 0, 1, 0]);
+  } finally {
+    await ctx.close();
+  }
+});
+
 // ---- what the bench measures with -------------------------------------------------------------------------------------------------
 
 browserTest('a layout-shift observer on the frame window fires, and the host frame after a write sees the unit', async (browser) => {

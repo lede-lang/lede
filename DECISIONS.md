@@ -665,6 +665,22 @@ Result 2026-12-05, `skill/lede/reference/shell.md`: not measured (no API key). `
 it at 699 tokens against the budget of 700, so a recount with `count-text.ts --budgets` may move it over; `budgets.json` holds its
 SHA-256 and no count until then.
 
+Result 2026-12-24, the four pages: `examples/shell/04-checkout-prototype`, `07-ticket-triage`, `08-feature-flags` and `09-prompt-tuning` are the
+article pages rebuilt with the editor words. All four check clean, pass the security audit in both modes, fit 360 px, and hold the same
+controls and exports with the script blocked as with it running (`editors-pages.test.ts`). The runtime is 8,189 bytes of the 8,192 allowed, so
+nothing was dropped and nothing more fits. A `--shell` page is 10.6 to 11.8 KB larger than its ordinary build, of which the inert data block is
+2.1, 2.2, 3.3 and 1.7 KB; the ordinary build has no script. The sources come to about 2,115, 1,605, 3,064 and 1,225 tokens, against 2,018, 3,103,
+3,253 and 2,330 for the static originals (`@anthropic-ai/tokenizer` times 1.387, an estimate). Two are much shorter because the export replaces
+text the static page had to spell out.
+
+Verdict: rows 8 (tune a component), 13 (triage), 14 (config with constraints) and 15 (prompt templates) are closed: each page takes the change
+and hands back only what changed. Row 9 (a running animation) stays out, and row 17 is covered only for values that can be listed. What the
+pages still cannot do: `choose` and `ask` have no written default, so a proposal for one needs a `preset`; a `param` with `unit=` fills a template
+as `90 ms`, which is not valid CSS or YAML, so a value that goes into code leaves `unit=` off and names the unit in its label; a `toggle` fills as
+`on` or `off`, never `true` or `false`; and a `bucket` counts items but does not add up their points. On a page with a `choose` or `confirm` the
+runtime reveals a Clear button in each, so the live page is taller than the blocked one (by 310 px on page 04). It runs before the first paint, so
+the reader sees no shift, but the rule that starting the runtime moves nothing holds only for the other words.
+
 
 ## D66. The skill publishes Claude Artifacts through `lede build --artifact`; D59's hold lifts on one measured page
 Owner's decision (2026-11-02, issue #25). D59 held the skill text until a published artifact had been seen to render. The check is
@@ -752,6 +768,26 @@ painted within one frame (16.7 ms) of its newline, cumulative layout shift under
 on at least 95% of pages. Results: appended below when the first run completes (internal spec `lede-stream`, lede-lang/meta). Rejected:
 whole-page re-render per token, deciding layout only at the end, an unlatched prose rule, a shadow root instead of a frame, ids from
 line numbers, a subpath of `@lede-lang/html`, an asynchronous push, running the `--shell` runtime inside the viewer.
+
+Result 2026-12-24, the 180 v0.4 pages at 50 tokens a second (`bench/results/stream-v04.json`, `stream-v04-phone.json`; the renderer of
+`59cc966`, which has D97, eight pages at a time on a four-core cloud machine). Of the three bars, one is met on both devices, layout shift
+is met on the phone and on 173 desktop pages, and first paint is met on the desktop only.
+
+| | Bar | Desktop, 1280 px | Phone, 360 px, CPU slowed 4 times |
+|---|---|---|---|
+| First block painted within a frame | 16.7 ms | 180 of 180 pages | 2 of 180, mean 57 ms |
+| Layout shift | under 0.05 | 173 of 180, worst 0.079 | 180 of 180, worst 0.038 |
+| Equal to `lede build` before the settle | 95% of pages | 178 of 180 (98.9%) | 178 of 180 |
+
+The same tasks' HTML, streamed the same way, painted in 0.6 ms on the desktop and 3.9 ms on the phone, with a mean shift of 0.007 and 0.006
+against Lede's 0.016 and 0.003. So streamed HTML still shows its first block sooner on both, and moves less on a desktop. A Lede page is
+written in far fewer tokens (D50), which this run does not count.
+
+A first run the same day, before D97, had 168 desktop and 76 phone pages under the shift bar. The seven desktop pages still over it move
+when the page is found to be a dashboard (five, D80) or an essay (two) part way through and the column changes width. That rule is as it was.
+
+Timing depends on what else the machine runs: eight phone pages run one at a time in the first run painted their first block in 31 ms,
+against 55 ms for the same eight beside others. That is still over the bar.
 
 ## D69. Fresh held-out set, tasks 131-185, written and hashed before the refinement test
 Five tasks per category over eleven categories, written in one pass by an isolated Sonnet 5.5 subagent whose whole prompt was
@@ -1492,3 +1528,18 @@ would be, over the text above the chart, because the drawing's `overflow` is vis
 
 Rejected: ignoring a pin the data runs past (cutting off an outlier is a reason to write one), and drawing the points flat on the edge
 (it would show values the data does not have). §4.12's rule for when an axis starts at zero was stale and now says what is drawn.
+
+## D97. The streaming viewer scrolls by the height of a contents bar that arrives above the text
+A page gets its contents bar when its fourth section arrives (D70), and the bar goes after the masthead, above text the reader has already
+seen. In the first 180-page run (D68) that moved the text 49 px on a desktop and 67 to 81 px on a phone, and all 104 phone pages over the
+shift bar had one. Now `@lede-lang/stream` scrolls its frame by as far as the first unit in view moved, each time the bar arrives or gains a
+line. The text stays where it was, and the masthead moves up instead. The renderer's operations and the finished page are unchanged.
+
+- Nothing is scrolled until the reader has had a frame with the page in it, so a page handed over in one go opens at its top.
+- The move is measured at the unit's bottom edge: a heading straight after the bar loses the space over it, so its top moves further than its text.
+- A frame that the host sizes to its whole content cannot scroll, and neither can a page shorter than the frame. There the text still moves.
+- The shift score counts movement in view that scrolling does not explain, so the masthead's move up is not in the figures.
+
+Rejected: holding the bar back until the stream ends (the same move, later); reserving its place from the first section (73 of the 180 pages
+never get one, and would move when the place is taken away); leaving it to the browser's scroll anchoring (it does nothing at the top of a
+page, and not every browser has it).
